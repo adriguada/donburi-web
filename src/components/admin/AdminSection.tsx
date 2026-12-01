@@ -1,10 +1,13 @@
-import { useSortable } from "@dnd-kit/sortable";
+import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState } from "react";
-import type { Section } from "../../../shared/types";
+import { useState, type ReactNode } from "react";
+import type { Dish, Section } from "../../../shared/types";
 import { api, errorMessage } from "../../api";
 import { formatPrice } from "../../format";
 import { GripIcon, PencilIcon, TrashIcon } from "../icons";
+import { useSortableSensors } from "../../hooks/useSortableSensors";
 import { SpicyIcon } from "../SpicyIcon";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DishForm } from "./DishForm";
@@ -14,9 +17,51 @@ interface Props {
   section: Section;
   /** Reloads the menu after a successful change. */
   onChanged: () => Promise<void>;
+  /** Moves the dish at index `from` to index `to` within this section (AD1.1.2.2.4). */
+  onReorderDishes: (from: number, to: number) => void;
 }
 
-export function AdminSection({ section, onChanged }: Props) {
+const dishAnnouncements = {
+  onDragStart: () => "Plato seleccionado. Usa las flechas para moverlo y Espacio para soltarlo.",
+  onDragOver: () => "Plato movido.",
+  onDragEnd: () => "Plato colocado.",
+  onDragCancel: () => "Movimiento cancelado.",
+};
+
+/** One dish row, draggable by its handle within the section's list. */
+function SortableDish({ dish, editing, children }: { dish: Dish; editing: boolean; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: dish.id,
+    disabled: editing,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`admin-dish${editing ? " editing" : ""}${isDragging ? " dragging" : ""}`}
+      data-testid={editing ? undefined : "admin-dish"}
+    >
+      {!editing && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          className="icon-button drag-handle dish-drag-handle"
+          aria-label={`Mover el plato ${dish.name}`}
+          title="Arrastra para ordenar"
+          data-testid="drag-dish"
+          {...attributes}
+          {...listeners}
+        >
+          <GripIcon />
+        </button>
+      )}
+      {children}
+    </li>
+  );
+}
+
+export function AdminSection({ section, onChanged, onReorderDishes }: Props) {
+  const dishSensors = useSortableSensors();
   const [editingTitle, setEditingTitle] = useState(false);
   const [editingDishId, setEditingDishId] = useState<number | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -112,58 +157,76 @@ export function AdminSection({ section, onChanged }: Props) {
       {section.dishes.length === 0 ? (
         <p className="muted">Esta sección no tiene platos.</p>
       ) : (
-        <ul className="admin-dish-list">
-          {section.dishes.map((dish) =>
-            editingDishId === dish.id ? (
-              <li key={dish.id} className="admin-dish editing">
-                <DishForm
-                  dish={dish}
-                  submitLabel="Guardar"
-                  testId="edit-dish-form"
-                  onCancel={() => setEditingDishId(null)}
-                  onSubmit={async (input) => {
-                    await api.updateDish(dish.id, input);
-                    setEditingDishId(null);
-                    await onChanged();
-                  }}
-                />
-              </li>
-            ) : (
-              <li key={dish.id} className="admin-dish" data-testid="admin-dish">
-                <div className="admin-dish-info">
-                  <span className="dish-name" data-testid="admin-dish-name">
-                    {dish.name}
-                  </span>
-                  <SpicyIcon level={dish.spiciness} />
-                  <span className="dish-price">{formatPrice(dish.price)}</span>
-                  {dish.description && <p className="dish-description">{dish.description}</p>}
-                </div>
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="icon-button"
-                    onClick={() => setEditingDishId(dish.id)}
-                    aria-label="Editar plato"
-                    title="Editar plato"
-                    data-testid="edit-dish"
-                  >
-                    <PencilIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button danger"
-                    onClick={() => run(() => api.deleteDish(dish.id))}
-                    aria-label="Eliminar plato"
-                    title="Eliminar plato"
-                    data-testid="delete-dish"
-                  >
-                    <TrashIcon />
-                  </button>
-                </div>
-              </li>
-            ),
-          )}
-        </ul>
+        <DndContext
+          sensors={dishSensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+          onDragEnd={({ active, over }: DragEndEvent) => {
+            if (!over || active.id === over.id) return;
+            const from = section.dishes.findIndex((dish) => dish.id === active.id);
+            const to = section.dishes.findIndex((dish) => dish.id === over.id);
+            onReorderDishes(from, to);
+          }}
+          accessibility={{
+            announcements: dishAnnouncements,
+            screenReaderInstructions: { draggable: "Pulsa Espacio para mover el plato." },
+          }}
+        >
+          <SortableContext items={section.dishes.map((dish) => dish.id)} strategy={verticalListSortingStrategy}>
+            <ul className="admin-dish-list">
+              {section.dishes.map((dish) =>
+                editingDishId === dish.id ? (
+                  <SortableDish key={dish.id} dish={dish} editing>
+                    <DishForm
+                      dish={dish}
+                      submitLabel="Guardar"
+                      testId="edit-dish-form"
+                      onCancel={() => setEditingDishId(null)}
+                      onSubmit={async (input) => {
+                        await api.updateDish(dish.id, input);
+                        setEditingDishId(null);
+                        await onChanged();
+                      }}
+                    />
+                  </SortableDish>
+                ) : (
+                  <SortableDish key={dish.id} dish={dish} editing={false}>
+                    <div className="admin-dish-info">
+                      <span className="dish-name" data-testid="admin-dish-name">
+                        {dish.name}
+                      </span>
+                      <SpicyIcon level={dish.spiciness} />
+                      <span className="dish-price">{formatPrice(dish.price)}</span>
+                      {dish.description && <p className="dish-description">{dish.description}</p>}
+                    </div>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        onClick={() => setEditingDishId(dish.id)}
+                        aria-label="Editar plato"
+                        title="Editar plato"
+                        data-testid="edit-dish"
+                      >
+                        <PencilIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button danger"
+                        onClick={() => run(() => api.deleteDish(dish.id))}
+                        aria-label="Eliminar plato"
+                        title="Eliminar plato"
+                        data-testid="delete-dish"
+                      >
+                        <TrashIcon />
+                      </button>
+                    </div>
+                  </SortableDish>
+                ),
+              )}
+            </ul>
+          </SortableContext>
+        </DndContext>
       )}
 
       <details className="add-dish">

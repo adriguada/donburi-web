@@ -340,3 +340,73 @@ describe("PUT /api/section/order (AD1.1.4: ordenar secciones)", () => {
     expect(response.status).toBe(405);
   });
 });
+
+describe("PUT /api/dish/order (AD1.1.2.2.4: ordenar platos)", () => {
+  const names = async (sectionIndex = 0) => (await getMenu()).sections[sectionIndex].dishes.map((d) => d.name);
+
+  it("adds new dishes at the end of their section", async () => {
+    const section = await createSection("Ramen");
+    await createDish(section.id, "Shoyu");
+    await createDish(section.id, "Miso");
+    await createDish(section.id, "Tonkotsu");
+    expect(await names()).toEqual(["Shoyu", "Miso", "Tonkotsu"]);
+  });
+
+  it("reorders the dishes of a section and returns the updated menu", async () => {
+    const section = await createSection("Ramen");
+    const shoyu = await createDish(section.id, "Shoyu");
+    const miso = await createDish(section.id, "Miso");
+    const tonkotsu = await createDish(section.id, "Tonkotsu");
+
+    const response = await call("PUT", "/api/dish/order", { sectionId: section.id, dishIds: [tonkotsu.id, shoyu.id, miso.id] });
+    expect(response.status).toBe(200);
+    const menu = (await response.json()) as Awaited<ReturnType<typeof getMenu>>;
+    expect(menu.sections[0].dishes.map((d) => d.name)).toEqual(["Tonkotsu", "Shoyu", "Miso"]);
+    expect(await getMenu()).toEqual(menu);
+  });
+
+  it("only affects the given section, and new dishes still go last", async () => {
+    const ramen = await createSection("Ramen");
+    const drinks = await createSection("Bebidas");
+    const shoyu = await createDish(ramen.id, "Shoyu");
+    const miso = await createDish(ramen.id, "Miso");
+    await createDish(drinks.id, "Agua");
+    await createDish(drinks.id, "Té");
+
+    await call("PUT", "/api/dish/order", { sectionId: ramen.id, dishIds: [miso.id, shoyu.id] });
+    await createDish(ramen.id, "Tonkotsu");
+    expect(await names(0)).toEqual(["Miso", "Shoyu", "Tonkotsu"]);
+    expect(await names(1)).toEqual(["Agua", "Té"]);
+  });
+
+  it("rejects a list that does not match the section's dishes, without changing the order", async () => {
+    const ramen = await createSection("Ramen");
+    const drinks = await createSection("Bebidas");
+    const shoyu = await createDish(ramen.id, "Shoyu");
+    const miso = await createDish(ramen.id, "Miso");
+    const water = await createDish(drinks.id, "Agua");
+    for (const dishIds of [[miso.id], [miso.id, shoyu.id, 999], [miso.id, water.id]]) {
+      const response = await call("PUT", "/api/dish/order", { sectionId: ramen.id, dishIds });
+      expect(response.status, JSON.stringify(dishIds)).toBe(409);
+      expect(await response.json()).toMatchObject({ error: "ORDER_CONFLICT" });
+    }
+    expect(await names(0)).toEqual(["Shoyu", "Miso"]);
+  });
+
+  it("returns 404 for a missing section", async () => {
+    const response = await call("PUT", "/api/dish/order", { sectionId: 999, dishIds: [] });
+    expect(response.status).toBe(404);
+  });
+
+  it("validates the body", async () => {
+    const valid = { sectionId: 1, dishIds: [1, 2] };
+    for (const body of [{}, { ...valid, sectionId: "1" }, { ...valid, dishIds: "1,2" }, { ...valid, dishIds: [1, "2"] }, { ...valid, dishIds: [1, 1] }, { ...valid, dishIds: [0] }]) {
+      const response = await call("PUT", "/api/dish/order", body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it("only accepts PUT", async () => {
+    expect((await call("POST", "/api/dish/order", { sectionId: 1, dishIds: [] })).status).toBe(405);
+  });
+});

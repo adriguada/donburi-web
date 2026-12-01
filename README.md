@@ -28,20 +28,20 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 ## Features
 
 ### Public menu (`/`)
-- Opening screen with the restaurant logo and an illustration; a bouncing **"Carta"** arrow invites the customer to scroll down (tapping it scrolls smoothly to the menu).
+- Opening screen with the restaurant logo, an illustration of an octopus eating ramen, centred and as large as the screen allows, with the restaurant's name in Japanese running down right beside it; a bouncing **"Carta"** arrow invites the customer to scroll down (tapping it scrolls smoothly to the menu).
 - Sections (starters, ramen, stir-fries, desserts, drinks…) with a centred title and its **Japanese title** underneath (e.g. *Ramen* / ラーメン).
 - Each section can be collapsed (−) and expanded (+) with a smooth animation.
 - Each dish shows name, optional description and price, joined by a thin line; spicy dishes show **one to three chilli peppers** 🌶️.
 - Empty sections — and an empty menu — show *"Work In Progress..."*.
 - The logo hides while scrolling down and comes back, smaller and without its lettering, when scrolling up.
-- Footer with address, phone number, and WhatsApp and Instagram icons.
-- Warm, light design: parchment *seigaiha* (wave) background, espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
+- Footer with address, phone number, WhatsApp and Instagram icons, and a copyright notice.
+- Warm, light design: the menu is read on a parchment panel decorated with sparse fine-line cherry blossoms in pastel red, with a large, soft *seigaiha* (wave) pattern on the opening screen and around the panel on wide screens; espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
 
 ### Admin panel (`/admin/`)
 - Protected by **Cloudflare Access**: only the restaurant's own account can sign in.
 - Create, rename and delete sections (with an optional Japanese title); deleting asks for confirmation and removes the section's dishes.
 - Create, edit and delete dishes: name, optional description, price and spiciness level (0–3).
-- Reorder sections by **drag and drop** (mouse, touch or keyboard).
+- Reorder sections, and the dishes within each section, by **drag and drop** (mouse, touch or keyboard).
 - Section titles are unique across the menu and dish names unique within a section (case-insensitive); duplicates are rejected with a clear error and nothing changes.
 
 ---
@@ -110,6 +110,7 @@ flowchart LR
 | `PUT` | `/api/section/order` | admin | Reorder sections `{ sectionIds: [...] }` (must list every section) |
 | `POST` | `/api/dish` | admin | Create a dish `{ sectionId, name, description?, price, spiciness? }` |
 | `PUT` | `/api/dish/:id` | admin | Update a dish `{ name, description?, price, spiciness? }` |
+| `PUT` | `/api/dish/order` | admin | Reorder the dishes of a section `{ sectionId, dishIds: [...] }` (must list every dish of that section) |
 | `DELETE` | `/api/dish/:id` | admin | Delete a dish |
 
 Errors are returned as `{ "error": <code>, "message": <Spanish text> }`, and the admin panel shows the message as-is:
@@ -121,7 +122,7 @@ Errors are returned as `{ "error": <code>, "message": <Spanish text> }`, and the
 | 403 | `FORBIDDEN` | Valid token, but the email is not an administrator |
 | 404 | `NOT_FOUND` | Unknown section, dish or route |
 | 409 | `SECTION_EXISTS` / `DISH_EXISTS` | Duplicate section title / dish name in the section |
-| 409 | `ORDER_CONFLICT` | Reorder list doesn't match the current sections (stale page) |
+| 409 | `ORDER_CONFLICT` | Reorder list doesn't match the current sections or dishes (stale page) |
 | 500 | `AUTH_NOT_CONFIGURED` | Access settings or `ADMIN_EMAILS` missing (fail closed) |
 
 ---
@@ -155,7 +156,7 @@ classDiagram
         spiciness: number  «0–3»
     }
     Menu "1" *-- "0..*" Section : ordered
-    Section "1" *-- "0..*" Dish : cascade delete
+    Section "1" *-- "0..*" Dish : ordered, cascade delete
 ```
 
 ### Database schema (D1)
@@ -174,6 +175,7 @@ Created by the SQL files in [`migrations/`](migrations), applied in order:
 | | `description` | `TEXT`, optional |
 | | `price_cents` | `INTEGER ≥ 0` (the API exposes euros) |
 | | `spiciness` | `INTEGER 0–3` (migration 0003, replaced the old `is_spicy` flag) |
+| | `"order"` | `INT`, position within its section (migration 0005) |
 
 Uniqueness is enforced by the database itself, so two simultaneous requests can never create duplicates; the Worker maps the constraint error to a `409`.
 
@@ -193,7 +195,7 @@ flowchart LR
 | [`index.ts`](worker/index.ts) | Entry point (`fetch` handler). Routes `/api/*` and `/admin*`, calls auth for protected routes, maps results to HTTP status codes and Spanish error messages, and hands everything else to the static assets. |
 | [`auth.ts`](worker/auth.ts) | Reads the Access token (`Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie), verifies it against the team's public keys with `jose`, and checks the email against `ADMIN_EMAILS`. Returns `ok` or a reason (`missing_token`, `invalid_token`, `forbidden_email`, `not_configured`). |
 | [`validation.ts`](worker/validation.ts) | Turns untrusted JSON into typed inputs (`SectionInput`, `DishInput`, `SectionOrderInput`), or returns a validation message. |
-| [`db.ts`](worker/db.ts) | All SQL. Maps rows to domain types (cents ↔ euros, `title_ja` ↔ `titleJa`), runs multi-statement changes (delete a section with its dishes, reorder) as atomic batches, and reports `not_found` / `conflict`. |
+| [`db.ts`](worker/db.ts) | All SQL. Maps rows to domain types (cents ↔ euros, `title_ja` ↔ `titleJa`), runs multi-statement changes (delete a section with its dishes, reorder sections or dishes) as atomic batches, and reports `not_found` / `conflict`. |
 
 ### Frontend modules (`src/`)
 
@@ -221,7 +223,7 @@ flowchart TD
 |---|---|---|
 | Routing | [`App.tsx`](src/App.tsx), [`routes.ts`](src/routes.ts) | No router library: `/admin…` renders the admin panel, anything else the menu. |
 | Public menu | [`pages/MenuPage.tsx`](src/pages/MenuPage.tsx), [`components/`](src/components) | `Hero` (opening screen), `MenuSection` (collapsible section), `SpicyIcon`, `Footer`, `Logo` (full or compact variant). |
-| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section with its dishes), `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering is optimistic and rolls back on error. |
+| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section whose dishes form their own sortable list), `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering (sections and dishes) is optimistic and rolls back on error. Drag sensors are shared via `hooks/useSortableSensors.ts`. |
 | Data access | [`api.ts`](src/api.ts) | Typed `fetch` wrapper for every endpoint; turns error responses into `ApiRequestError` with the server's message. |
 | Behaviour | [`hooks/useShowOnScrollUp.ts`](src/hooks/useShowOnScrollUp.ts) | Reports scroll direction and whether the page is at the top, to hide, show or shrink the logo header. |
 | Configuration | [`config.ts`](src/config.ts), [`format.ts`](src/format.ts) | Restaurant address, phone and Instagram; price (`es-ES`, EUR) and spiciness label formatting. |
@@ -248,6 +250,7 @@ Everything runs on Cloudflare's network; there are no servers, containers or VMs
 - **The Worker runs first only where it must.** Static files are served straight from the edge cache; only `/api/*` and `/admin*` execute Worker code.
 - **D1 as the single source of truth**, with no images stored: only text and numbers, as required by the specification.
 - **Defence in depth.** Cloudflare Access is the gatekeeper; the Worker re-verifies the token and the email and fails closed. The local-only `DEV_AUTH_BYPASS` flag lives in `.dev.vars`, which is never deployed or committed.
+- **Copyright protection of the artwork.** The opening illustration (octopus and lettering) is published as screen-resolution WebPs with an XMP copyright notice (the vector original is kept out of the site and the repo); the page carries `<meta name="robots" content="noimageindex">`, and [`public/_headers`](public/_headers) adds `X-Robots-Tag: noindex, noimageindex` to every built asset, so the illustration and logos stay out of image search. The footer shows a copyright notice (requirement CL1.3.5).
 - **Configuration as code.** `wrangler.jsonc` is the source of truth for bindings: every deploy replaces the Worker's bindings with what the file says, so change bindings there rather than in the dashboard.
 
 ---
@@ -258,9 +261,9 @@ All tests run with **Vitest**, split into three projects (see [`vitest.config.ts
 
 | Suite | Count | Runs in | What it covers |
 |---|---|---|---|
-| **worker** — [`test/worker/`](test/worker) | 72 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, reordering, Japanese titles, spiciness, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
-| **client** — [`test/client/`](test/client) | 29 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete dishes, validation and server errors). |
-| **e2e** — [`test/e2e/`](test/e2e) | 15 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC3** (public menu) and **PIA1–PIA8** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering with a real pointer (AD1.1.4.1), the logo scroll behaviour and the opening screen. |
+| **worker** — [`test/worker/`](test/worker) | 80 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
+| **client** — [`test/client/`](test/client) | 31 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete dishes, validation and server errors). |
+| **e2e** — [`test/e2e/`](test/e2e) | 19 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC3** (public menu) and **PIA1–PIA9** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
 
 The **worker** and **client** suites clean the database or stub the network before each test. The **e2e** suite starts its own dev server on port 5317 with a separate local database (`.wrangler/e2e-state`), applies the migrations, and seeds and resets data through the API, so it never touches your development data.
 
@@ -327,7 +330,7 @@ npm run cf-typegen   # regenerate worker-configuration.d.ts after editing wrangl
 
 ### Restaurant details and artwork
 - Address, phone (also used for the WhatsApp link) and Instagram handle: [`src/config.ts`](src/config.ts).
-- Logo, frame, footer band, background pattern and opening illustration: [`src/assets/`](src/assets). The seigaiha pattern colours are hard-coded in `seigaiha.svg`; keep them in sync with `--paper` in `src/index.css`.
+- Logo, frame, footer band, background pattern and opening illustration: [`src/assets/`](src/assets). The illustration is split in two WebPs rendered from the vector original (not in the repo), recoloured to the ink brown, with an XMP copyright profile: `pulpo-y-cuenco.webp` (932×1500) and `letras-japonesas.webp` (242×1773, sized to fill the screen height on high-density phones). If the artwork changes, render the vector at high resolution with ImageMagick and add the profile with `-profile rights.xmp`. Copyright holder and year: `copyright` in `src/config.ts`. The seigaiha pattern colours are hard-coded in `seigaiha.svg`; keep them in sync with `--paper` in `src/index.css`.
 
 ---
 
@@ -401,7 +404,7 @@ To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrang
 │   ├── pages/           MenuPage (public) and AdminPage
 │   ├── components/      Menu components; admin/ for the panel
 │   ├── hooks/           useShowOnScrollUp
-│   ├── assets/          Logo, frame, footer band, background and illustration (SVG)
+│   ├── assets/          Logo, frame, footer band, background (SVG) and illustration in two parts (WebP)
 │   ├── api.ts           Typed API client
 │   └── config.ts        Restaurant contact details
 ├── migrations/          D1 schema, applied in order
@@ -422,7 +425,7 @@ To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrang
 
 - [x] Public menu: sections, dishes, Japanese titles, spiciness, collapsible sections, contact footer
 - [x] Opening screen and scroll-aware logo header
-- [x] Admin panel: CRUD for sections and dishes, drag-and-drop ordering
+- [x] Admin panel: CRUD for sections and dishes, drag-and-drop ordering of both
 - [x] Cloudflare Access login plus Worker-side token and email verification
 - [x] Worker, React and Selenium test suites
 - [x] Deployed on Cloudflare Workers + D1

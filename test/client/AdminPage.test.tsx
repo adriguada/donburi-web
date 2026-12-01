@@ -201,6 +201,20 @@ describe("AdminPage", () => {
     ]);
   });
 
+  it("gives every dish a drag handle to reorder it, except the one being edited (AD1.1.2.2.4.1)", async () => {
+    const user = userEvent.setup();
+    mockFetch({ "GET /api/menu": menuSequence(ramenMenu) });
+    render(<AdminPage />);
+    const section = await screen.findByRole("region", { name: "Ramen" });
+    expect(within(section).getByRole("button", { name: "Mover el plato Shoyu" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Mover el plato Miso" })).toBeInTheDocument();
+    expect(screen.getByText(/Arrastra las secciones y los platos/)).toBeInTheDocument();
+
+    await user.click(within(screen.getAllByTestId("admin-dish")[1]).getByRole("button", { name: "Editar plato" }));
+    expect(within(section).queryByRole("button", { name: "Mover el plato Miso" })).not.toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Mover el plato Shoyu" })).toBeInTheDocument();
+  });
+
   it("deletes a dish (AD1.1.2.2.3)", async () => {
     const user = userEvent.setup();
     const withoutMiso: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [ramenMenu.sections[0].dishes[0]] }] };

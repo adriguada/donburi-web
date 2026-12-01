@@ -4,7 +4,7 @@
   --paper: #efe3d3;
   --surface: rgb(250 243 233 / 0.92);
   --ink: #2b1f19;
-  --muted: #614f43;
+  --muted: #4a3a2f;
   --line: #d3bfa8;
   --accent: #a8321f;
   --accent-ink: #ffffff;
@@ -13,21 +13,21 @@
   --shadow: 0 1px 2px rgb(60 35 20 / 0.08), 0 4px 12px rgb(60 35 20 / 0.08);
 
   --pattern: url("./assets/seigaiha.svg");
-  --pattern-size: 100px 50px;
+  /* Large, soft waves: small high-contrast ones made reading tiring. */
+  --pattern-size: 200px 100px;
 
   --font: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
 
-  font: 17px/1.55 var(--font);
+  font: 18px/1.55 var(--font);
   color: var(--ink);
   background: var(--paper);
   color-scheme: light;
-  -webkit-font-smoothing: antialiased;
 }
 
 /* Phones: slightly smaller base size (Shippori Mincho is a wide face). */
 @media (max-width: 599px) {
   :root {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
 

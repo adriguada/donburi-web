@@ -29,10 +29,40 @@
   display: flex;
   flex-direction: column;
 }
+/* The menu is read on an (almost) plain parchment panel; the seigaiha pattern
+   only shows on the opening screen and, on wide screens, in the margins. */
 .menu-body {
   flex: 1;
   width: 100%;
   min-height: 0;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+}
+@media (min-width: 600px) {
+  .menu-body {
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -2px 24px rgb(60 35 20 / 0.08);
+  }
+}
+/* Fine-line cherry blossoms (pastel red) on the plain panel, as their own
+   layer under the text: sparse and thin so the menu stays easy to read. */
+.menu-body {
+  position: relative;
+  isolation: isolate;
+}
+.menu-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("./assets/sakura.svg") repeat;
+  background-size: 360px 360px;
+  opacity: 0.55;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* The panel runs straight into the footer band. */
+.menu-body + .footer {
+  margin-top: 0;
 }
 .menu-header {
   position: sticky;
@@ -107,10 +137,13 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  /* Space between sections (after each divider line). */
+  gap: 28px;
 }
 .menu-section {
   border-bottom: 1px solid var(--line);
+  /* Space before the divider line. */
+  padding-bottom: 10px;
 }
 .menu-section-heading {
   font-size: inherit;
@@ -192,7 +225,7 @@
   gap: 6px;
 }
 .dish-name {
-  font-weight: 600;
+  font-weight: 700;
 }
 /* Thin continuous line between dish and price, sitting on the baseline like "_". */
 .dish-rule {
@@ -202,11 +235,12 @@
 }
 .dish-price {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 .dish-description {
   color: var(--muted);
+  font-weight: 600;
   font-size: 0.92rem;
   margin-top: 2px;
 }
@@ -236,28 +270,63 @@
 }
 
 /* ---------- Opening screen (hero) ---------- */
-/* Header + hero fill exactly the first screen; the menu starts below the fold. */
+/* Header + hero fill exactly the first screen; the menu starts below the fold.
+   The octopus is centred on the screen and the Japanese lettering sits right
+   next to it. All sizes are computed here so nothing overlaps:
+     --band     vertical space below the header frame (minus the hero padding)
+     --art-max  height available to the art above the "Carta" link
+     --half     room from the screen centre to the right edge (minus a margin)
+   The octopus takes the largest size that still leaves the lettering at least
+   75% of its maximum size; the lettering then takes all the room left on the
+   right, up to the art's full height. */
+.menu-page {
+  --octopus-ratio: 0.6213; /* pulpo-y-cuenco.webp, 932x1500 */
+  --letters-ratio: 0.1365; /* letras-japonesas.webp, 242x1773 */
+  --art-gap: 10px;
+  --carta-height: 90px;
+  --band: calc(100svh - var(--header-size) - 24px);
+  --art-max: max(calc(var(--band) - var(--carta-height)), 200px);
+  --half: calc(50vw - 12px);
+  --letters-min-width: calc(var(--art-max) * var(--letters-ratio) * 0.75);
+  --octopus-width: min(
+    calc(var(--art-max) * var(--octopus-ratio)),
+    calc(2 * (var(--half) - var(--art-gap) - var(--letters-min-width)))
+  );
+  --octopus-height: calc(var(--octopus-width) / var(--octopus-ratio));
+  --letters-width: min(
+    calc(var(--art-max) * var(--letters-ratio)),
+    calc(var(--half) - var(--octopus-width) / 2 - var(--art-gap))
+  );
+  --letters-height: calc(var(--letters-width) / var(--letters-ratio));
+}
 .hero {
-  min-height: calc(100svh - var(--header-size));
+  height: max(calc(100svh - var(--header-size)), 320px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 16px 16px 12px;
+  padding: 12px 16px;
 }
-.hero-image {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* The art block is the octopus itself; it is centred in the space above the link. */
+.hero-art {
+  position: relative;
+  width: var(--octopus-width);
+  height: var(--octopus-height);
+  margin: auto 0;
 }
+.hero-image,
 .hero-image img {
   display: block;
-  /* Whatever height is left after the header and the "Carta" link (~130px),
-     so the arrow always stays on the first screen. */
-  height: clamp(160px, calc(100svh - var(--header-size) - 130px), 520px);
-  max-width: 86vw;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.hero-letters {
+  position: absolute;
+  left: calc(100% + var(--art-gap));
+  top: 50%;
+  width: var(--letters-width);
+  height: var(--letters-height);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .hero-scroll {
   display: flex;
@@ -325,6 +394,13 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.footer-copyright {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  max-width: 34rem;
+  align-self: center;
 }
 .footer-links {
   list-style: none;
@@ -399,10 +475,10 @@
   display: flex;
   flex-direction: column;
 }
+/* Dish row: [drag handle] [name, price, description] [edit/delete] on one line. */
 .admin-dish {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 10px 0;
@@ -410,6 +486,9 @@
 }
 .admin-dish.editing {
   display: block;
+}
+.admin-dish > .actions {
+  flex-wrap: nowrap;
 }
 .admin-dish-info {
   display: flex;
@@ -525,15 +604,43 @@ button.icon-button {
   height: 38px;
   padding: 0;
 }
-.drag-handle {
+/* Drag handles: just the grip dots, no button border or background. */
+button.drag-handle {
   cursor: grab;
   touch-action: none;
   color: var(--muted);
+  border: 0;
+  background: transparent;
+}
+button.drag-handle:hover {
+  color: var(--ink);
 }
 .admin-section.dragging {
   position: relative;
   z-index: 5;
   box-shadow: 0 8px 24px rgb(60 35 20 / 0.22);
+}
+/* Dish rows: a smaller handle on the left; the row lifts while dragged. */
+button.dish-drag-handle {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.dish-drag-handle .icon {
+  width: 16px;
+  height: 16px;
+}
+.admin-dish {
+  position: relative;
+  background: var(--surface);
+}
+.admin-dish.dragging {
+  z-index: 5;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(60 35 20 / 0.2);
+}
+.admin-dish.dragging .drag-handle {
+  cursor: grabbing;
 }
 .admin-section.dragging .drag-handle {
   cursor: grabbing;
@@ -622,8 +729,26 @@ button.icon-button {
 
 /* ---------- Phones ---------- */
 /* Smaller type and a smaller logo frame so more of the menu fits on screen.
-   Base size is 16px here (index.css); keep names ≥16px and descriptions ≥14px. */
+   Base size is 17px here (index.css); keep names ≥17px and descriptions ≥15px. */
 @media (max-width: 599px) {
+  /* Soft fade from the patterned page into the plain menu panel. */
+  .menu-body {
+    --panel-fade: 44px;
+    padding-top: var(--panel-fade);
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--paper) 94%, transparent) var(--panel-fade)
+    );
+  }
+  /* The blossoms fade in together with the panel. */
+  .menu-body::before {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--panel-fade));
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--panel-fade));
+  }
+  .menu-main {
+    gap: 22px;
+  }
   .menu-section-toggle {
     font-size: 1.25rem; /* 20px */
     padding: 10px 0;
@@ -633,7 +758,7 @@ button.icon-button {
     padding-bottom: 12px;
   }
   .dish-description {
-    font-size: 0.875rem; /* 14px */
+    font-size: 0.9rem; /* ~15px */
   }
   .menu-page {
     --header-size: 170px;

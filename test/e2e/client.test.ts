@@ -123,11 +123,35 @@ describe("Carta pública (PIC)", () => {
     // Long enough that the page can scroll the menu to the top of the screen.
     await seedSection("Ramen", Array.from({ length: 12 }, (_, i) => ({ name: `Plato ${i + 1}`, price: 10 })));
     await openMenu(driver);
-    const layout = await driver.executeScript<{ vh: number; image: number; arrow: number; menu: number }>(`
+    type Box = { left: number; right: number; top: number; bottom: number };
+    const layout = await driver.executeScript<{
+      vw: number; vh: number; octopus: Box; frame: Box; label: Box; letters: Box; arrow: number; menu: number;
+    }>(`
       const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-      return { vh: innerHeight, image: box(".hero-image img").height, arrow: box(".hero-scroll-arrow").bottom, menu: box("#carta").top };
+      // Where the octopus is actually drawn inside its (object-fit: contain) box.
+      const img = document.querySelector(".hero-image img"), b = img.getBoundingClientRect();
+      const scale = Math.min(b.width / img.naturalWidth, b.height / img.naturalHeight);
+      const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+      const octopus = { left: b.left + (b.width - w) / 2, right: b.left + (b.width + w) / 2, top: b.top + (b.height - h) / 2, bottom: b.top + (b.height + h) / 2 };
+      return { vw: document.documentElement.clientWidth, vh: innerHeight, octopus, frame: box(".menu-header-inner"),
+               label: box(".hero-scroll-label"), letters: box(".hero-letters"), arrow: box(".hero-scroll-arrow").bottom, menu: box("#carta").top };
     `);
-    expect(layout.image).toBeGreaterThan(100);
+    const { octopus, frame, label, letters } = layout;
+    // The octopus is centred and stays clear of the header frame and the "Carta" text.
+    expect(Math.abs((octopus.left + octopus.right) / 2 - layout.vw / 2)).toBeLessThan(3);
+    expect(octopus.top).toBeGreaterThanOrEqual(frame.bottom);
+    expect(octopus.bottom).toBeLessThanOrEqual(label.top);
+    expect(octopus.bottom - octopus.top).toBeGreaterThan(200);
+    // The lettering sits right next to the octopus, without overlapping it, the frame or the screen edge.
+    expect(letters.left).toBeGreaterThanOrEqual(octopus.right);
+    expect(letters.left - octopus.right).toBeLessThan(20);
+    expect(letters.top).toBeGreaterThanOrEqual(frame.bottom);
+    expect(letters.right).toBeLessThanOrEqual(layout.vw);
+    expect(letters.bottom - letters.top).toBeGreaterThan(150);
+    // As large as possible: either the art uses the full height above "Carta", or the lettering reaches the right edge.
+    const usesHeight = (octopus.bottom - octopus.top) / (label.top - frame.bottom) > 0.75;
+    const usesWidth = layout.vw - letters.right < 30;
+    expect(usesHeight || usesWidth).toBe(true);
     expect(layout.arrow).toBeLessThanOrEqual(layout.vh); // arrow visible on the first screen
     expect(layout.menu).toBeGreaterThanOrEqual(layout.vh); // menu below the fold
     const animation = await driver.executeScript<string>(
@@ -141,5 +165,19 @@ describe("Carta pública (PIC)", () => {
       async () => (await driver.executeScript<number>("return document.querySelector('#carta').getBoundingClientRect().top")) < layout.vh / 2,
       "clicking «Carta» did not scroll to the menu",
     );
+  });
+
+  it("Propiedad intelectual: imágenes fuera de los buscadores e ilustración publicada como WebP, no como vector", async () => {
+    await openMenu(driver);
+    const robots = await driver.executeScript<string>("return document.querySelector('meta[name=robots]')?.content ?? ''");
+    expect(robots).toContain("noimageindex");
+    // Both parts of the drawing (octopus and lettering) are WebP files carrying the copyright notice in XMP.
+    for (const selector of [".hero-image img", "[data-testid=hero-letters]"]) {
+      const src = await (await waitFor(driver, selector)).getAttribute("src");
+      expect(src).toMatch(/\.webp$/);
+      const bytes = new Uint8Array(await (await fetch(src!)).arrayBuffer());
+      expect(new TextDecoder().decode(bytes)).toContain("Todos los derechos reservados");
+    }
+    expect(await (await waitFor(driver, "[data-testid=copyright]")).getText()).toContain("Donburi Ramen Bar");
   });
 });

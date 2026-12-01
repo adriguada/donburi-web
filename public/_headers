@@ -1,0 +1,7 @@
+# Cloudflare Workers static assets: response headers by path.
+# Keep the copyrighted illustration, logos and other built assets out of
+# search-engine indexes, even when the file URL is opened or linked directly.
+/assets/*
+  X-Robots-Tag: noindex, noimageindex
+/favicon.svg
+  X-Robots-Tag: noindex, noimageindex

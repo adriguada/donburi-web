@@ -1,4 +1,11 @@
-import { MAX_SPICINESS, type DishInput, type NewDishInput, type SectionInput, type SectionOrderInput } from "../shared/types";
+import {
+  MAX_SPICINESS,
+  type DishInput,
+  type DishOrderInput,
+  type NewDishInput,
+  type SectionInput,
+  type SectionOrderInput,
+} from "../shared/types";
 
 export const MAX_TITLE_LENGTH = 100;
 export const MAX_DESCRIPTION_LENGTH = 500;
@@ -59,6 +66,25 @@ export function parseSectionOrder(body: unknown): Parsed<SectionOrderInput> {
     return { ok: false, message: 'El campo "sectionIds" no puede contener secciones repetidas.' };
   }
   return { ok: true, value: { sectionIds: ids } };
+}
+
+export function parseDishOrder(body: unknown): Parsed<DishOrderInput> {
+  if (!isRecord(body)) return { ok: false, message: "El cuerpo de la petición debe ser un objeto JSON." };
+  const sectionId = body.sectionId;
+  if (typeof sectionId !== "number" || !Number.isSafeInteger(sectionId) || sectionId <= 0) {
+    return { ok: false, message: 'El campo "sectionId" debe ser un identificador válido.' };
+  }
+  const ids = body.dishIds;
+  if (!Array.isArray(ids)) {
+    return { ok: false, message: 'El campo "dishIds" debe ser una lista de identificadores.' };
+  }
+  if (!ids.every((id): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0)) {
+    return { ok: false, message: 'El campo "dishIds" solo puede contener identificadores válidos.' };
+  }
+  if (new Set(ids).size !== ids.length) {
+    return { ok: false, message: 'El campo "dishIds" no puede contener platos repetidos.' };
+  }
+  return { ok: true, value: { sectionId, dishIds: ids } };
 }
 
 export function parseDishInput(body: unknown): Parsed<DishInput> {

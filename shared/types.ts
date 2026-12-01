@@ -36,6 +36,12 @@ export interface SectionOrderInput {
   sectionIds: number[];
 }
 
+/** Body of PUT /api/dish/order: every dish of the section, in the new order. */
+export interface DishOrderInput {
+  sectionId: number;
+  dishIds: number[];
+}
+
 export interface DishInput {
   name: string;
   description?: string | null;

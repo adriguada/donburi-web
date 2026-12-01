@@ -1,20 +1,13 @@
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
+import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useState } from "react";
 import type { Menu } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { AdminSection } from "../components/admin/AdminSection";
 import { SectionForm } from "../components/admin/SectionForm";
 import { Logo } from "../components/Logo";
+import { useSortableSensors } from "../hooks/useSortableSensors";
 
 const announcements = {
   onDragStart: () => "Sección seleccionada. Usa las flechas para moverla y Espacio para soltarla.",
@@ -28,11 +21,7 @@ export function AdminPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
 
-  const sensors = useSensors(
-    // A small distance threshold so taps and clicks on the handle don't start a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSortableSensors();
 
   const reload = useCallback(async () => {
     try {
@@ -65,6 +54,24 @@ export function AdminPage() {
     setOrderError(null);
     try {
       setMenu(await api.reorderSections(sections.map((section) => section.id)));
+    } catch (error) {
+      setMenu(previous);
+      setOrderError(errorMessage(error));
+    }
+  }
+
+  /** AD1.1.2.2.4: reorders the dishes of one section optimistically, then saves; reverts on failure. */
+  async function reorderDishes(sectionId: number, from: number, to: number) {
+    if (!menu || from === to) return;
+    const previous = menu;
+    const sections = menu.sections.map((section) =>
+      section.id === sectionId ? { ...section, dishes: arrayMove(section.dishes, from, to) } : section,
+    );
+    const dishIds = sections.find((section) => section.id === sectionId)!.dishes.map((dish) => dish.id);
+    setMenu({ sections });
+    setOrderError(null);
+    try {
+      setMenu(await api.reorderDishes(sectionId, dishIds));
     } catch (error) {
       setMenu(previous);
       setOrderError(errorMessage(error));
@@ -105,8 +112,10 @@ export function AdminPage() {
         )}
         {menu === null && !loadError && <p className="status">Cargando…</p>}
         {menu?.sections.length === 0 && <p className="muted">La carta no tiene secciones todavía.</p>}
-        {menu && menu.sections.length > 1 && (
-          <p className="muted hint">Arrastra las secciones por el asa para cambiar su orden en la carta.</p>
+        {menu && menu.sections.length > 0 && (
+          <p className="muted hint">
+            Arrastra las secciones y los platos por su asa (⠿) para cambiar su orden en la carta.
+          </p>
         )}
         {menu && (
           <DndContext
@@ -114,11 +123,19 @@ export function AdminPage() {
             collisionDetection={closestCenter}
             modifiers={[restrictToVerticalAxis]}
             onDragEnd={handleDragEnd}
-            accessibility={{ announcements, screenReaderInstructions: { draggable: "Pulsa Espacio para mover la sección." } }}
+            accessibility={{
+              announcements,
+              screenReaderInstructions: { draggable: "Pulsa Espacio para mover la sección." },
+            }}
           >
             <SortableContext items={menu.sections.map((section) => section.id)} strategy={verticalListSortingStrategy}>
               {menu.sections.map((section) => (
-                <AdminSection key={section.id} section={section} onChanged={reload} />
+                <AdminSection
+                  key={section.id}
+                  section={section}
+                  onChanged={reload}
+                  onReorderDishes={(from, to) => reorderDishes(section.id, from, to)}
+                />
               ))}
             </SortableContext>
           </DndContext>

@@ -142,6 +142,7 @@ describe("Worker routes behind Access (AD1.2)", () => {
     ["PUT", "/api/dish/1", { name: "Shoyu", price: 1, spiciness: 0 }],
     ["DELETE", "/api/dish/1", undefined],
     ["PUT", "/api/section/order", { sectionIds: [] }],
+    ["PUT", "/api/dish/order", { sectionId: 1, dishIds: [] }],
   ])("rejects %s %s without a token", async (method, path, body) => {
     const response = await call(method, path, body, { envOverrides: accessEnv });
     expect(response.status).toBe(401);

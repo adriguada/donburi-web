@@ -17,9 +17,11 @@ Estos serán los endpoints principales para este proyecto:
 - POST      https://<dominio-cloudflare>/api/dish          -> añadir un nuevo plato al menú
 - PUT       https://<dominio-cloudflare>/api/dish/:id      -> modificar un plato del menú
 - DELETE    https://<dominio-cloudflare>/api/dish/:id      -> eliminar un plato del menú
+- PUT       https://<dominio-cloudflare>/api/dish/order    -> ordenar los platos de una sección
 - POST      https://<dominio-cloudflare>/api/section       -> añadir una sección al menú
 - PUT       https://<dominio-cloudflare>/api/section/:id   -> modificar una sección del menú
 - DELETE    https://<dominio-cloudflare>/api/section/:id   -> eliminar una sección del menú
+- PUT       https://<dominio-cloudflare>/api/section/order -> ordenar las secciones del menú
 
 ### Almacenamiento
 El backend de almacenamiento será el servicio Cloudflare D1. No se guardarán imágenes de platos ni de ningún otro tipo, todo el almacenamiento persistido será texto o numérico.
@@ -32,7 +34,7 @@ Se describen las entidades del dominio de la aplicación:
 
 | Entidad | Descripción | Campos |
 | Section | Sección de la carta/menú (Entrantes, Principal, Postres, Bebidas, etc) | id, title, title_ja (opcional: título en japonés, p. ej. ラーメン), order (entero: posición de la sección en la carta) |
-| Dish | Plato/Bebida/Postre del menú (Tonkotsu Ramen, HighBall, Tiramisú, etc) | id, section_id, name, description (optional), price, spiciness (entero de 0 a 3: número de guindillas) |
+| Dish | Plato/Bebida/Postre del menú (Tonkotsu Ramen, HighBall, Tiramisú, etc) | id, section_id, name, description (optional), price, spiciness (entero de 0 a 3: número de guindillas), order (entero: posición del plato dentro de su sección) |
 
 ## Análisis de requisitos funcionales
 CL1. El sistema mostrará la carta/menú del restaurante
@@ -49,6 +51,7 @@ CL1. El sistema mostrará la carta/menú del restaurante
         CL1.3.2. El sistema mostrará el enlace a la cuenta de Instagram del restaurante
         CL1.3.3. El sistema mostrará el número de teléfono del restaurante
         CL1.3.4. El sistema mostrará un enlace al WhatsApp del teléfono del restaurante
+        CL1.3.5. El sistema mostrará al final de la carta un aviso de copyright con el símbolo ©, el año y el nombre del restaurante (p. ej. "© 2026 Donburi Ramen Bar")
     CL1.4. El sistema permitirá al cliente cambiar el idioma de la carta
         CL1.4.1. El cliente podrá cambiar el idioma a Español, Inglés, Alemán, Francés y Portugués
         CL1.4.2. El botón para cambiar el idioma será visible en la parte superior de la web
@@ -76,6 +79,8 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
                         AD1.1.2.2.2.1.3. Price
                         AD1.1.2.2.2.1.4. Spiciness: nivel de picante (0, 1, 2 o 3 guindillas)
                 AD1.1.2.2.3. El administrador podrá eliminar un plato/item de la sección   
+                AD1.1.2.2.4. El administrador podrá ordenar los platos/items dentro de su sección
+                    AD1.1.2.2.4.1. El administrador podrá arrastrar los platos/items para ordenarlos, igual que las secciones
             AD1.1.2.3. El administrador podrá editar el nombre en japonés de la sección
         AD1.1.3. El sistema permitirá al administrador eliminar una sección
             AD1.1.3.1. El sistema requerirá confirmación al administrador para eliminar la sección
@@ -98,6 +103,7 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIA6 | El administrador intenta editar el nombre de un plato y pone un nombre que ya existe | La aplicación informa con un error y el mensaje que dice que el plato/item ya existe y la carta no recibe ninguna actualización |
 | PIA7 | El administrador intenta añadir un plato con un nombre que ya existe | La aplicación informa con un error y el mensaje que dice que el plato/item ya existe y la carta no recibe ninguna actualización |
 | PIA8 | El administrador edita un plato de una sección y le asigna un nivel de picante de 2 | El plato en la carta se visualiza con dos iconos de guindilla al lado |
+| PIA9 | El administrador arrastra un plato de una sección con tres platos para cambiar su orden | La sección se visualiza en la carta con los platos en el nuevo orden, que se mantiene al recargar la página, y el resto de secciones no cambia |
 
 ## Diseño de interfaz
 Los botones de editar y borrar secciones y platos serán símbolos de lápiz y papelera, respectivamente.
@@ -105,7 +111,15 @@ Las secciones se mostrarán centradas: el título de la sección y, debajo, su t
 La minimización de las secciones se hará pulsando en un icono '-', y la expansión de las secciones con un icono '+' localizado arriba a la izquierda de la sección, sin estar dentro de un círculo o figura
 Al minimizar o maximizar una sección, habrá una transición suave
 La tipografía para la carta será Shippori Mincho
+Para facilitar la lectura, las secciones y los platos se mostrarán sobre un fondo de color pergamino, decorado con flores de cerezo dibujadas en línea fina (fine line) de color rojo pastel, dispersas y sutiles para no dificultar la lectura; el patrón de ondas (seigaiha), con ondas grandes y suaves, quedará en la portada y, en pantallas anchas, en los márgenes alrededor de la carta.
 Los enlaces de WhatsApp e Instagram serán los iconos de las aplicaciones correspondientes.
 Los precios estarán separados del plato por una línea continua fina tipo _
 El logo del restaurante se desvanecerá hacia arriba al deslizar para bajar por la página, y volverá a aparecer con una transición al deslizar para subir por la página. Al subir por la página, el tamaño del header será más reducido y el logo no tendrá el texto de la parte inferior.
-Al abrir la carta, aparecerán el header y una imagen en el centro. En la parte de abajo habrá una flecha tipo > (no ->) que apunte hacia abajo y haga una pequeña animación de movimiento, indicando que hay que bajar por la web para llegar a la carta. Encima de la flecha pondrá "Carta"
+Al abrir la carta, aparecerán el header y la ilustración, dividida en dos partes: el pulpo con el cuenco, centrado y ampliado al máximo posible sin tapar el texto "Carta" ni llegar al marco del header, y las letras japonesas pegadas a la derecha del dibujo, lo más grandes posible sin pisar el dibujo ni el header. En la parte de abajo habrá una flecha tipo > (no ->) que apunte hacia abajo y haga una pequeña animación de movimiento, indicando que hay que bajar por la web para llegar a la carta. Encima de la flecha pondrá "Carta"
+
+## Protección de la propiedad intelectual
+La ilustración del pulpo y los logotipos del restaurante están protegidos por derechos de autor.
+- Las dos partes de la ilustración (el pulpo con el cuenco y las letras japonesas) se publicarán como imágenes WebP a la resolución necesaria para la pantalla, no en formato vectorial, para que la copia descargable no sirva para imprimirla a gran tamaño. El original vectorial no se publicará en la web ni en el repositorio.
+- Las imágenes publicadas llevarán incrustados metadatos de copyright (XMP: titular, derechos reservados y condiciones de uso).
+- La web indicará a los buscadores que no indexen el pulpo ni los logotipos: etiqueta `noimageindex` en la página y cabecera `X-Robots-Tag: noindex, noimageindex` en los archivos de imagen.
+- El aviso de copyright del pie de página se describe en CL1.3.5.

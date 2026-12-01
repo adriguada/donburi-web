@@ -1,5 +1,11 @@
-import { links, restaurant } from "../config";
+import { copyright, links, restaurant } from "../config";
 import { InstagramIcon, WhatsAppIcon } from "./icons";
+
+/** "2026", or "2026–2028" in later years. */
+function copyrightYears(): string {
+  const current = new Date().getFullYear();
+  return current > copyright.since ? `${copyright.since}–${current}` : String(copyright.since);
+}
 
 export function Footer() {
   return (
@@ -41,6 +47,9 @@ export function Footer() {
           </a>
         </li>
       </ul>
+      <p className="footer-copyright" data-testid="copyright">
+        © {copyrightYears()} {copyright.holder}
+      </p>
     </footer>
   );
 }

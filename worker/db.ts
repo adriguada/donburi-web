@@ -45,7 +45,7 @@ function isUniqueViolation(error: unknown): boolean {
 export async function getMenu(db: D1Database): Promise<Menu> {
   const [sections, dishes] = await db.batch([
     db.prepare(`SELECT ${SECTION_COLUMNS} FROM sections ORDER BY "order", id`),
-    db.prepare(`SELECT ${DISH_COLUMNS} FROM dishes ORDER BY id`),
+    db.prepare(`SELECT ${DISH_COLUMNS} FROM dishes ORDER BY "order", id`),
   ]);
   const bySection = new Map<number, Section>();
   for (const row of sections.results as SectionRow[]) {
@@ -61,7 +61,7 @@ async function getSection(db: D1Database, id: number): Promise<Section | null> {
   const row = await db.prepare(`SELECT ${SECTION_COLUMNS} FROM sections WHERE id = ?`).bind(id).first<SectionRow>();
   if (!row) return null;
   const dishes = await db
-    .prepare(`SELECT ${DISH_COLUMNS} FROM dishes WHERE section_id = ? ORDER BY id`)
+    .prepare(`SELECT ${DISH_COLUMNS} FROM dishes WHERE section_id = ? ORDER BY "order", id`)
     .bind(id)
     .all<DishRow>();
   return toSection(row, dishes.results.map(toDish));
@@ -129,16 +129,51 @@ export async function deleteSection(db: D1Database, id: number): Promise<boolean
   return section.meta.changes > 0;
 }
 
+/**
+ * Sets the order of the dishes inside one section (AD1.1.2.2.4). `dishIds` must
+ * list every dish of that section exactly once; otherwise nothing changes and
+ * the result is a conflict (the admin is looking at a stale menu).
+ */
+export async function reorderDishes(
+  db: D1Database,
+  sectionId: number,
+  dishIds: number[],
+): Promise<WriteResult<Menu>> {
+  const section = await db.prepare("SELECT id FROM sections WHERE id = ?").bind(sectionId).first();
+  if (!section) return { ok: false, reason: "not_found" };
+  const existing = await db.prepare("SELECT id FROM dishes WHERE section_id = ?").bind(sectionId).all<{ id: number }>();
+  const existingIds = new Set(existing.results.map((row) => row.id));
+  if (existingIds.size !== dishIds.length || !dishIds.every((id) => existingIds.has(id))) {
+    return { ok: false, reason: "conflict" };
+  }
+  if (dishIds.length > 0) {
+    await db.batch(
+      dishIds.map((id, index) =>
+        db.prepare('UPDATE dishes SET "order" = ? WHERE id = ? AND section_id = ?').bind(index + 1, id, sectionId),
+      ),
+    );
+  }
+  return { ok: true, value: await getMenu(db) };
+}
+
 export async function createDish(db: D1Database, input: NewDishInput): Promise<WriteResult<Dish>> {
   const section = await db.prepare("SELECT id FROM sections WHERE id = ?").bind(input.sectionId).first();
   if (!section) return { ok: false, reason: "not_found" };
   try {
     const row = await db
       .prepare(
-        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness)
-         VALUES (?, ?, ?, ?, ?) RETURNING ${DISH_COLUMNS}`,
+        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness, "order")
+         VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX("order"), 0) + 1 FROM dishes WHERE section_id = ?))
+         RETURNING ${DISH_COLUMNS}`,
       )
-      .bind(input.sectionId, input.name, input.description ?? null, toCents(input.price), input.spiciness ?? 0)
+      .bind(
+        input.sectionId,
+        input.name,
+        input.description ?? null,
+        toCents(input.price),
+        input.spiciness ?? 0,
+        input.sectionId,
+      )
       .first<DishRow>();
     return { ok: true, value: toDish(row!) };
   } catch (error) {

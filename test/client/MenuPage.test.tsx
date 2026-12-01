@@ -118,10 +118,16 @@ describe("MenuPage", () => {
     expect(instagram).toHaveAttribute("target", "_blank");
   });
 
-  it("builds tel: and wa.me links from the configured phone number", () => {
-    const digits = restaurant.phone.replace(/\D/g, "");
-    expect(links.phone).toBe(`tel:+${digits}`);
-    expect(links.whatsapp).toBe(`https://wa.me/${digits}`);
+  it("shows the copyright notice in the footer (CL1.3.5)", async () => {
+    renderWithMenu(menu);
+    await screen.findByText("Tonkotsu");
+    const notice = within(screen.getByTestId("footer")).getByTestId("copyright");
+    expect(notice.textContent).toMatch(/^© 2026(–\d{4})? Donburi Ramen Bar$/);
+  });
+
+  it("builds the tel: link from the phone and the wa.me link from the WhatsApp number (CL1.3.3, CL1.3.4)", () => {
+    expect(links.phone).toBe(`tel:+${restaurant.phone.replace(/\D/g, "")}`);
+    expect(links.whatsapp).toBe("https://wa.me/34605550655");
   });
 
   it("shows WhatsApp and Instagram as app icons (Diseño de interfaz)", async () => {
@@ -175,7 +181,9 @@ describe("MenuPage", () => {
     const hero = screen.getByTestId("hero");
     // The hero comes right after the header and before the menu.
     expect(screen.getByTestId("menu-header").nextElementSibling).toBe(hero);
-    expect(within(hero).getByRole("img", { name: /gato negro comiendo ramen/i })).toBeInTheDocument();
+    expect(within(hero).getByRole("img", { name: /pulpo comiendo ramen/i })).toBeInTheDocument();
+    // The Japanese lettering is a separate image along the right edge.
+    expect(within(hero).getByRole("img", { name: /ドンブリラーメンバー/ })).toHaveAttribute("lang", "ja");
     const link = within(hero).getByRole("link", { name: "Carta" });
     expect(link).toHaveAttribute("href", "#carta");
     expect(link.querySelector("svg")).not.toBeNull(); // the down chevron

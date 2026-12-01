@@ -1,5 +1,5 @@
 // Selenium integration tests for the admin panel: PIA1–PIA8 in requirements.md.
-import { Origin, By, until, type WebDriver } from "selenium-webdriver";
+import { Origin, By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   adminDish,
@@ -272,4 +272,79 @@ describe("Panel de administración (PIA)", () => {
     expect(menu.map((section) => section.title)).toEqual(["Postres", "Entrantes", "Ramen"]);
     expect(menu[2].dishes.map((dish) => dish.name)).toEqual(RAMEN.map((dish) => dish.name));
   });
+
+  /** Drags `handle` vertically so it lands just above (`dy` < 0) or below the `target` handle, like a real pointer. */
+  async function dragHandle(handle: WebElement, target: WebElement, position: "above" | "below") {
+    const from = await handle.getRect();
+    const to = await target.getRect();
+    const dy = Math.round(to.y - from.y + (position === "above" ? -12 : 12));
+    let actions = driver.actions({ async: true }).move({ origin: handle }).press();
+    for (let step = 1; step <= 10; step++) {
+      actions = actions.move({ origin: Origin.POINTER, x: 0, y: Math.round(dy / 10), duration: 50 });
+    }
+    await actions.release().perform();
+  }
+
+  const dishHandle = async (sectionTitle: string, dishName: string) =>
+    (await adminDish(await adminSection(driver, sectionTitle), dishName)).findElement(By.css("[data-testid=drag-dish]"));
+
+  async function expectDishOrder(sectionTitle: string, names: string[]) {
+    await waitUntil(
+      driver,
+      async () => JSON.stringify(await adminDishNames(sectionTitle)) === JSON.stringify(names),
+      `${sectionTitle}: expected dishes ${names.join(", ")} in the admin panel`,
+    );
+    await waitUntil(
+      driver,
+      async () =>
+        (await getMenu()).sections.find((section) => section.title === sectionTitle)!.dishes.map((d) => d.name).join() ===
+        names.join(),
+      `${sectionTitle}: new dish order was not saved`,
+    );
+  }
+
+  it("PIA9: el administrador arrastra un plato para cambiar su orden y la carta lo refleja", async () => {
+    await seedSection("Ramen", RAMEN); // Shoyu, Miso, Tonkotsu
+    await seedSection("Bebidas", [{ name: "Agua", price: 2 }, { name: "Té verde", price: 2.5 }]);
+    await openAdmin(driver);
+
+    // Drag "Tonkotsu" (last) above "Shoyu" (first).
+    await dragHandle(await dishHandle("Ramen", "Tonkotsu"), await dishHandle("Ramen", "Shoyu"), "above");
+    await expectDishOrder("Ramen", ["Tonkotsu", "Shoyu", "Miso"]);
+
+    // The public menu shows the new order; the other section is untouched.
+    await openMenu(driver);
+    const menu = await readMenu(driver);
+    expect(menu.map((section) => [section.title, section.dishes.map((dish) => dish.name)])).toEqual([
+      ["Ramen", ["Tonkotsu", "Shoyu", "Miso"]],
+      ["Bebidas", ["Agua", "Té verde"]],
+    ]);
+
+    // The order is kept after reloading the admin panel.
+    await openAdmin(driver);
+    expect(await adminDishNames("Ramen")).toEqual(["Tonkotsu", "Shoyu", "Miso"]);
+  });
+
+  it("AD1.1.2.2.4.1: arrastrar un plato hacia abajo lo coloca al final de su sección", async () => {
+    await seedSection("Ramen", RAMEN);
+    await openAdmin(driver);
+    await dragHandle(await dishHandle("Ramen", "Shoyu"), await dishHandle("Ramen", "Tonkotsu"), "below");
+    await expectDishOrder("Ramen", ["Miso", "Tonkotsu", "Shoyu"]);
+  });
+
+  it("AD1.1.2.2.4.1: los platos también se pueden ordenar con el teclado", async () => {
+    await seedSection("Ramen", RAMEN);
+    await openAdmin(driver);
+    const handle = await dishHandle("Ramen", "Shoyu");
+    // Space picks the dish up, arrows move it, Space drops it.
+    await handle.sendKeys(Key.SPACE);
+    await driver.sleep(150);
+    await driver.actions().sendKeys(Key.ARROW_DOWN).perform();
+    await driver.sleep(150);
+    await driver.actions().sendKeys(Key.ARROW_DOWN).perform();
+    await driver.sleep(150);
+    await driver.actions().sendKeys(Key.SPACE).perform();
+    await expectDishOrder("Ramen", ["Miso", "Tonkotsu", "Shoyu"]);
+  });
 });
+

@@ -3,6 +3,7 @@ import { authenticate, type AuthEnv } from "./auth";
 import * as db from "./db";
 import {
   parseDishInput,
+  parseDishOrder,
   parseId,
   parseNewDishInput,
   parseSectionInput,
@@ -100,6 +101,17 @@ async function handleSectionOrder(request: Request, env: AppEnv): Promise<Respon
   return json(result.value);
 }
 
+async function handleDishOrder(request: Request, env: AppEnv): Promise<Response> {
+  if (request.method !== "PUT") return methodNotAllowed(["PUT"]);
+  const input = await readBody(request, parseDishOrder);
+  if (!input.ok) return error("VALIDATION_ERROR", input.message, 400);
+  const result = await db.reorderDishes(env.DB, input.value.sectionId, input.value.dishIds);
+  if (result.ok) return json(result.value);
+  return result.reason === "conflict"
+    ? error("ORDER_CONFLICT", MESSAGES.orderConflict, 409)
+    : error("NOT_FOUND", MESSAGES.sectionNotFound, 404);
+}
+
 async function handleDishes(request: Request, env: AppEnv, rawId: string | undefined): Promise<Response> {
   if (rawId === undefined) {
     if (request.method !== "POST") return methodNotAllowed(["POST"]);
@@ -148,6 +160,7 @@ async function handleApi(request: Request, env: AppEnv, path: string): Promise<R
 
   const [, resource, rawId] = match;
   if (resource === "section" && rawId === "order") return handleSectionOrder(request, env);
+  if (resource === "dish" && rawId === "order") return handleDishOrder(request, env);
   return resource === "section" ? handleSections(request, env, rawId) : handleDishes(request, env, rawId);
 }
 
