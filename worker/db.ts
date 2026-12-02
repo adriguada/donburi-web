@@ -20,12 +20,14 @@ interface DishRow {
   description: string | null;
   price_cents: number;
   spiciness: number;
+  active: number;
+  is_new: number;
 }
 
 /** Result of a write: the stored entity, or why it could not be written. */
 export type WriteResult<T> = { ok: true; value: T } | { ok: false; reason: "not_found" | "conflict" };
 
-const DISH_COLUMNS = "id, section_id, name, description, price_cents, spiciness";
+const DISH_COLUMNS = "id, section_id, name, description, price_cents, spiciness, active, is_new";
 
 function toDish(row: DishRow): Dish {
   return {
@@ -35,6 +37,8 @@ function toDish(row: DishRow): Dish {
     description: row.description,
     price: row.price_cents / 100,
     spiciness: row.spiciness,
+    active: row.active === 1,
+    isNew: row.is_new === 1,
   };
 }
 
@@ -42,6 +46,21 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && /UNIQUE constraint failed/i.test(error.message);
 }
 
+/**
+ * The menu customers see: only active dishes (CL1.2.7), without the sections
+ * whose dishes are all inactive (CL1.2.8). A section with no dishes at all is
+ * kept, to show its "Work In Progress..." message (CL1.2.5).
+ */
+export async function getPublicMenu(db: D1Database): Promise<Menu> {
+  const { sections } = await getMenu(db);
+  return {
+    sections: sections
+      .filter((section) => section.dishes.length === 0 || section.dishes.some((dish) => dish.active))
+      .map((section) => ({ ...section, dishes: section.dishes.filter((dish) => dish.active) })),
+  };
+}
+
+/** The whole menu, inactive dishes included (admin panel). */
 export async function getMenu(db: D1Database): Promise<Menu> {
   const [sections, dishes] = await db.batch([
     db.prepare(`SELECT ${SECTION_COLUMNS} FROM sections ORDER BY "order", id`),
@@ -162,8 +181,8 @@ export async function createDish(db: D1Database, input: NewDishInput): Promise<W
   try {
     const row = await db
       .prepare(
-        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness, "order")
-         VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX("order"), 0) + 1 FROM dishes WHERE section_id = ?))
+        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness, active, is_new, "order")
+         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX("order"), 0) + 1 FROM dishes WHERE section_id = ?))
          RETURNING ${DISH_COLUMNS}`,
       )
       .bind(
@@ -172,6 +191,8 @@ export async function createDish(db: D1Database, input: NewDishInput): Promise<W
         input.description ?? null,
         toCents(input.price),
         input.spiciness ?? 0,
+        input.active === false ? 0 : 1,
+        input.isNew ? 1 : 0,
         input.sectionId,
       )
       .first<DishRow>();
@@ -186,10 +207,19 @@ export async function updateDish(db: D1Database, id: number, input: DishInput): 
   try {
     const row = await db
       .prepare(
-        `UPDATE dishes SET name = ?, description = ?, price_cents = ?, spiciness = ?
+        `UPDATE dishes SET name = ?, description = ?, price_cents = ?, spiciness = ?,
+           active = COALESCE(?, active), is_new = COALESCE(?, is_new)
          WHERE id = ? RETURNING ${DISH_COLUMNS}`,
       )
-      .bind(input.name, input.description ?? null, toCents(input.price), input.spiciness ?? 0, id)
+      .bind(
+        input.name,
+        input.description ?? null,
+        toCents(input.price),
+        input.spiciness ?? 0,
+        input.active === undefined ? null : Number(input.active),
+        input.isNew === undefined ? null : Number(input.isNew),
+        id,
+      )
       .first<DishRow>();
     if (!row) return { ok: false, reason: "not_found" };
     return { ok: true, value: toDish(row) };

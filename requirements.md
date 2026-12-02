@@ -6,6 +6,7 @@ A continuación se describe la arquitectura y análisis de requisitos y alcance 
 ## Arquitectura
 ### Aplicación Web (React.js)
 La aplicación web será un proyecto React.js, que servirá una aplicación adaptada para dispositivos móviles, tablets y PCs normales. Estará servida con Cloudflare Workers (static assets)
+El dominio de la web (<dominio-cloudflare>) es donburi-ramen-bar.com, conectado al Worker como dominio propio. El acceso por HTTP redirigirá a HTTPS. La dirección workers.dev del Worker se mantiene activa.
 Existirán dos páginas principales en esta web: 
 - https://<dominio-cloudflare>: la página principal en la que se mostrará la carta
 - https://<dominio-cloudflare>/admin/: la página del administrador para editar la web
@@ -13,7 +14,8 @@ Existirán dos páginas principales en esta web:
 ### API
 El backend que consumirá el cliente web será un sencillo CRUD de datos en Cloudflare, utilizando Cloudflare Workers.
 Estos serán los endpoints principales para este proyecto:
-- GET       https://<dominio-cloudflare>/api/menu          -> obtener la carta en formato JSON
+- GET       https://<dominio-cloudflare>/api/menu          -> obtener la carta en formato JSON (solo los platos activos)
+- GET       https://<dominio-cloudflare>/api/section       -> obtener la carta completa, con los platos desactivados (solo administrador)
 - POST      https://<dominio-cloudflare>/api/dish          -> añadir un nuevo plato al menú
 - PUT       https://<dominio-cloudflare>/api/dish/:id      -> modificar un plato del menú
 - DELETE    https://<dominio-cloudflare>/api/dish/:id      -> eliminar un plato del menú
@@ -34,7 +36,7 @@ Se describen las entidades del dominio de la aplicación:
 
 | Entidad | Descripción | Campos |
 | Section | Sección de la carta/menú (Entrantes, Principal, Postres, Bebidas, etc) | id, title, title_ja (opcional: título en japonés, p. ej. ラーメン), order (entero: posición de la sección en la carta) |
-| Dish | Plato/Bebida/Postre del menú (Tonkotsu Ramen, HighBall, Tiramisú, etc) | id, section_id, name, description (optional), price, spiciness (entero de 0 a 3: número de guindillas), order (entero: posición del plato dentro de su sección) |
+| Dish | Plato/Bebida/Postre del menú (Tonkotsu Ramen, HighBall, Tiramisú, etc) | id, section_id, name, description (optional), price, spiciness (entero de 0 a 3: número de guindillas), order (entero: posición del plato dentro de su sección), active (booleano: activo o desactivado; activo por defecto), is_new (booleano: marcado como nuevo; no por defecto) |
 
 ## Análisis de requisitos funcionales
 CL1. El sistema mostrará la carta/menú del restaurante
@@ -46,11 +48,14 @@ CL1. El sistema mostrará la carta/menú del restaurante
         CL1.2.4. El sistema permitirá al cliente minimizar o ampliar una sección de la carta
         CL1.2.5. El sistema mostrará el mensaje "Work In Progress..." en una sección vacía
         CL1.2.6. El sistema mostrará el título de cada sección centrado y, debajo, su título en japonés (si la sección lo tiene)
+        CL1.2.7. El sistema mostrará solo los platos activos; los platos desactivados no aparecerán en la carta
+        CL1.2.8. El sistema no mostrará una sección si todos sus platos están desactivados (una sección que no tiene ningún plato se muestra según CL1.2.5)
+        CL1.2.9. El sistema mostrará una etiqueta "NUEVO" a la derecha del título de los platos marcados como nuevos
     CL1.3. El sistema mostrará información de contacto y dirección al final de la carta
         CL1.3.1. El sistema mostrará la dirección del restaurante
         CL1.3.2. El sistema mostrará el enlace a la cuenta de Instagram del restaurante
-        CL1.3.3. El sistema mostrará el número de teléfono del restaurante
-        CL1.3.4. El sistema mostrará un enlace al WhatsApp del teléfono del restaurante
+        CL1.3.3. El sistema mostrará el número de teléfono del restaurante, con prefijo internacional (+34), como enlace para llamar
+        CL1.3.4. El sistema mostrará un enlace al WhatsApp del restaurante, cuyo número es distinto del teléfono
         CL1.3.5. El sistema mostrará al final de la carta un aviso de copyright con el símbolo ©, el año y el nombre del restaurante (p. ej. "© 2026 Donburi Ramen Bar")
     CL1.4. El sistema permitirá al cliente cambiar el idioma de la carta
         CL1.4.1. El cliente podrá cambiar el idioma a Español, Inglés, Alemán, Francés y Portugués
@@ -81,6 +86,10 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
                 AD1.1.2.2.3. El administrador podrá eliminar un plato/item de la sección   
                 AD1.1.2.2.4. El administrador podrá ordenar los platos/items dentro de su sección
                     AD1.1.2.2.4.1. El administrador podrá arrastrar los platos/items para ordenarlos, igual que las secciones
+                AD1.1.2.2.5. El administrador podrá activar y desactivar un plato/item
+                    AD1.1.2.2.5.1. El estado se cambiará con un botón deslizable en cada plato/item del panel de administración
+                    AD1.1.2.2.5.2. El panel de administración mostrará todos los platos/items, e indicará cuáles están desactivados
+                AD1.1.2.2.6. El administrador podrá marcar y desmarcar un plato/item como nuevo, con un botón junto a cada plato/item del panel de administración
             AD1.1.2.3. El administrador podrá editar el nombre en japonés de la sección
         AD1.1.3. El sistema permitirá al administrador eliminar una sección
             AD1.1.3.1. El sistema requerirá confirmación al administrador para eliminar la sección
@@ -104,14 +113,23 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIA7 | El administrador intenta añadir un plato con un nombre que ya existe | La aplicación informa con un error y el mensaje que dice que el plato/item ya existe y la carta no recibe ninguna actualización |
 | PIA8 | El administrador edita un plato de una sección y le asigna un nivel de picante de 2 | El plato en la carta se visualiza con dos iconos de guindilla al lado |
 | PIA9 | El administrador arrastra un plato de una sección con tres platos para cambiar su orden | La sección se visualiza en la carta con los platos en el nuevo orden, que se mantiene al recargar la página, y el resto de secciones no cambia |
+| PIA10 | Una sección tiene platos activos y platos desactivados | En la carta solo se muestran los platos activos de la sección. En el panel se ven todos |
+| PIA11 | El administrador marca un plato como desactivado y después lo vuelve a marcar como activo | Al desactivarlo, el plato deja de mostrarse en la carta. Al activarlo, vuelve a mostrarse |
+| PIA12 | El administrador marca todos los platos de una sección como desactivados | En la carta no se muestran ni la sección ni ninguno de sus platos. El resto de secciones no cambia |
+| PIA13 | El administrador marca un plato como nuevo y después lo desmarca | Al marcarlo, la etiqueta "NUEVO" aparece en la carta a la derecha del título de ese plato. Al desmarcarlo, desaparece. El botón del panel es azul al marcarlo y marrón grisáceo al desmarcarlo |
 
 ## Diseño de interfaz
 Los botones de editar y borrar secciones y platos serán símbolos de lápiz y papelera, respectivamente.
+Los botones para arrastrar secciones y platos no tendrán borde, y los de los platos serán más pequeños que los de las secciones.
+La etiqueta de plato nuevo será un rectángulo azul pequeño, con las esquinas redondeadas y el texto "NUEVO" en blanco.
+El botón para marcar un plato como nuevo será el contorno de un rectángulo con las esquinas redondeadas y el texto "NUEVO" en el interior: azul si el plato está marcado como nuevo y marrón grisáceo claro si no lo está. Estará debajo de los botones de editar y borrar el plato.
 Las secciones se mostrarán centradas: el título de la sección y, debajo, su título en japonés (con caracteres japoneses).
 La minimización de las secciones se hará pulsando en un icono '-', y la expansión de las secciones con un icono '+' localizado arriba a la izquierda de la sección, sin estar dentro de un círculo o figura
 Al minimizar o maximizar una sección, habrá una transición suave
+Habrá una separación amplia entre secciones, a ambos lados de la línea que las divide
 La tipografía para la carta será Shippori Mincho
-Para facilitar la lectura, las secciones y los platos se mostrarán sobre un fondo de color pergamino, decorado con flores de cerezo dibujadas en línea fina (fine line) de color rojo pastel, dispersas y sutiles para no dificultar la lectura; el patrón de ondas (seigaiha), con ondas grandes y suaves, quedará en la portada y, en pantallas anchas, en los márgenes alrededor de la carta.
+Para facilitar la lectura, los nombres y precios de los platos irán en negrita, y las descripciones en un marrón oscuro y con trazo grueso
+Para facilitar la lectura, las secciones y los platos se mostrarán sobre un fondo de color pergamino, decorado con flores de cerezo dibujadas en línea fina (fine line) de color rojo pastel claro, dispersas y sutiles para no dificultar la lectura; el patrón de ondas (seigaiha), con ondas grandes y suaves, quedará en la portada y, en pantallas anchas, en los márgenes alrededor de la carta. El fondo de la carta tendrá las esquinas superiores algo redondeadas.
 Los enlaces de WhatsApp e Instagram serán los iconos de las aplicaciones correspondientes.
 Los precios estarán separados del plato por una línea continua fina tipo _
 El logo del restaurante se desvanecerá hacia arriba al deslizar para bajar por la página, y volverá a aparecer con una transición al deslizar para subir por la página. Al subir por la página, el tamaño del header será más reducido y el logo no tendrá el texto de la parte inferior.

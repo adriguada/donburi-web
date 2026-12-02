@@ -22,7 +22,7 @@ export function mockFetch(routes: Record<string, Handler>) {
   return fetchMock;
 }
 
-/** Returns each menu in turn on successive GET /api/menu calls, repeating the last one. */
+/** Returns each menu in turn on successive GET calls, repeating the last one. */
 export function menuSequence(...menus: Menu[]): Handler {
   let index = 0;
   return () => ({ status: 200, body: menus[Math.min(index++, menus.length - 1)] });

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { Section } from "../../shared/types";
 import { formatPrice } from "../format";
 import { MinusIcon, PlusIcon } from "./icons";
+import { NewBadge } from "./NewBadge";
 import { SpicyIcon } from "./SpicyIcon";
 
 export const WIP_MESSAGE = "Work In Progress...";
@@ -56,8 +57,12 @@ export function MenuSection({ section }: { section: Section }) {
               {section.dishes.map((dish) => (
                 <li key={dish.id} className="dish" data-testid="dish">
                   <div className="dish-line">
-                    <span className="dish-name" data-testid="dish-name">
-                      {dish.name}
+                    <span>
+                      <span className="dish-name" data-testid="dish-name">
+                        {dish.name}
+                      </span>
+                      {/* Inline, so it follows the last word when the name wraps. */}
+                      {dish.isNew && <NewBadge />}
                     </span>
                     <SpicyIcon level={dish.spiciness} />
                     <span className="dish-rule" aria-hidden="true" />

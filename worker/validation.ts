@@ -117,7 +117,17 @@ export function parseDishInput(body: unknown): Parsed<DishInput> {
     return { ok: false, message: `El campo "spiciness" debe ser un número entero entre 0 y ${MAX_SPICINESS}.` };
   }
 
-  return { ok: true, value: { name: name.value, description, price, spiciness } };
+  const active = body.active;
+  if (active !== undefined && typeof active !== "boolean") {
+    return { ok: false, message: 'El campo "active" debe ser true o false.' };
+  }
+
+  const isNew = body.isNew;
+  if (isNew !== undefined && typeof isNew !== "boolean") {
+    return { ok: false, message: 'El campo "isNew" debe ser true o false.' };
+  }
+
+  return { ok: true, value: { name: name.value, description, price, spiciness, active, isNew } };
 }
 
 export function parseNewDishInput(body: unknown): Parsed<NewDishInput> {

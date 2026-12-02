@@ -1,4 +1,4 @@
-// Selenium integration tests for the admin panel: PIA1–PIA8 in requirements.md.
+// Selenium integration tests for the admin panel: PIA1–PIA13 in requirements.md.
 import { Origin, By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -346,5 +346,104 @@ describe("Panel de administración (PIA)", () => {
     await driver.actions().sendKeys(Key.SPACE).perform();
     await expectDishOrder("Ramen", ["Miso", "Tonkotsu", "Shoyu"]);
   });
-});
 
+  /** Clicks a dish's switch and waits until it shows (and the database stores) the new state. */
+  async function toggleDish(sectionTitle: string, dishName: string, active: boolean) {
+    const toggle = async () =>
+      (await adminDish(await adminSection(driver, sectionTitle), dishName)).findElement(By.css("[data-testid=toggle-dish]"));
+    await (await toggle()).click();
+    await waitUntil(
+      driver,
+      async () => (await (await toggle()).getAttribute("aria-checked")) === String(active) && (await toggle()).isEnabled(),
+      `${dishName}: the switch did not change`,
+    );
+    const stored = (await getMenu()).sections.find((s) => s.title === sectionTitle)!.dishes.find((d) => d.name === dishName)!;
+    expect(stored.active).toBe(active);
+  }
+
+  const shownDishes = async () => {
+    await openMenu(driver);
+    return (await readMenu(driver)).map((section) => [section.title, section.dishes.map((dish) => dish.name)]);
+  };
+
+  it("PIA10: con platos activos y desactivados en una sección, la carta solo muestra los activos", async () => {
+    await seedSection("Ramen", [RAMEN[0], { ...RAMEN[1], active: false }, RAMEN[2]]);
+    expect(await shownDishes()).toEqual([["Ramen", ["Shoyu", "Tonkotsu"]]]);
+
+    await openAdmin(driver);
+    expect(await adminDishNames("Ramen")).toEqual(["Shoyu", "Miso", "Tonkotsu"]);
+  });
+
+  it("PIA11: un plato desactivado deja de mostrarse y, al reactivarlo, vuelve a mostrarse", async () => {
+    await seedSection("Ramen", RAMEN);
+    expect(await shownDishes()).toEqual([["Ramen", ["Shoyu", "Miso", "Tonkotsu"]]]);
+
+    await openAdmin(driver);
+    await toggleDish("Ramen", "Miso", false);
+    expect(await shownDishes()).toEqual([["Ramen", ["Shoyu", "Tonkotsu"]]]);
+
+    await openAdmin(driver);
+    await toggleDish("Ramen", "Miso", true);
+    expect(await shownDishes()).toEqual([["Ramen", ["Shoyu", "Miso", "Tonkotsu"]]]);
+  });
+
+  it("PIA12: al desactivar todos los platos de una sección, no se muestran ni la sección ni sus platos", async () => {
+    await seedSection("Ramen", RAMEN);
+    await seedSection("Bebidas", [{ name: "Agua", price: 2 }]);
+    await openAdmin(driver);
+    for (const { name } of RAMEN) await toggleDish("Ramen", name, false);
+
+    expect(await shownDishes()).toEqual([["Bebidas", ["Agua"]]]);
+    const text = await driver.findElement(By.css("body")).getText();
+    for (const { name } of RAMEN) expect(text).not.toContain(name);
+  });
+
+  it("PIA13: al marcar un plato como nuevo se ve la etiqueta NUEVO en la carta y, al desmarcarlo, desaparece", async () => {
+    await seedSection("Ramen", RAMEN);
+    const button = async () =>
+      (await adminDish(await adminSection(driver, "Ramen"), "Miso")).findElement(By.css("[data-testid=toggle-new]"));
+    const press = async (isNew: boolean) => {
+      await openAdmin(driver);
+      await (await button()).click();
+      await waitUntil(
+        driver,
+        async () => (await (await button()).getAttribute("aria-pressed")) === String(isNew),
+        "the NUEVO button did not change",
+      );
+      // Outline and text share the colour: blue when marked, greyish when not.
+      const color = await (await button()).getCssValue("color");
+      expect(color).toMatch(isNew ? /31, 95, 191/ : /138, 123, 110/);
+      expect(await (await button()).getCssValue("border-top-color")).toBe(color);
+    };
+    const badged = async () => {
+      await openMenu(driver);
+      const names = [];
+      for (const dish of await driver.findElements(By.css("[data-testid=dish]"))) {
+        const badges = await dish.findElements(By.css("[data-testid=new-badge]"));
+        if (badges.length === 0) continue;
+        const name = await dish.findElement(By.css("[data-testid=dish-name]"));
+        const [n, b] = [await name.getRect(), await badges[0].getRect()];
+        expect(b.x).toBeGreaterThanOrEqual(n.x + n.width); // to the right of the name
+        expect(await badges[0].getText()).toBe("NUEVO");
+        expect(await badges[0].getCssValue("background-color")).toMatch(/31, 95, 191/);
+        expect(await badges[0].getCssValue("color")).toMatch(/255, 255, 255/);
+        names.push(await name.getText());
+      }
+      return names;
+    };
+
+    await openAdmin(driver);
+    const row = await adminDish(await adminSection(driver, "Ramen"), "Miso");
+    const nuevo = await (await button()).getRect();
+    for (const id of ["edit-dish", "delete-dish"]) {
+      const above = await (await row.findElement(By.css(`[data-testid=${id}]`))).getRect();
+      expect(nuevo.y).toBeGreaterThanOrEqual(above.y + above.height); // below edit and delete
+    }
+
+    expect(await badged()).toEqual([]);
+    await press(true);
+    expect(await badged()).toEqual(["Miso"]);
+    await press(false);
+    expect(await badged()).toEqual([]);
+  });
+});

@@ -10,6 +10,8 @@
   --accent-ink: #ffffff;
   --danger: #a8321f;
   --focus: #1f5fbf;
+  --new: #1f5fbf;
+  --new-off: #8a7b6e;
   --shadow: 0 1px 2px rgb(60 35 20 / 0.08), 0 4px 12px rgb(60 35 20 / 0.08);
 
   --pattern: url("./assets/seigaiha.svg");

@@ -36,7 +36,8 @@ async function apiCall<T>(method: string, path: string, body?: unknown): Promise
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-export const getMenu = () => apiCall<Menu>("GET", "/api/menu");
+/** The whole stored menu (admin view), inactive dishes included. */
+export const getMenu = () => apiCall<Menu>("GET", "/api/section");
 
 export async function resetMenu(): Promise<void> {
   for (const section of (await getMenu()).sections) {
@@ -49,6 +50,7 @@ export interface SeedDish {
   description?: string;
   price?: number;
   spiciness?: number;
+  active?: boolean;
 }
 
 export async function seedSection(title: string, dishes: SeedDish[] = [], titleJa?: string): Promise<number> {
@@ -60,6 +62,7 @@ export async function seedSection(title: string, dishes: SeedDish[] = [], titleJ
       description: dish.description ?? null,
       price: dish.price ?? 10,
       spiciness: dish.spiciness ?? 0,
+      active: dish.active ?? true,
     });
   }
   return section.id;

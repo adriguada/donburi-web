@@ -135,6 +135,7 @@ describe("Worker routes behind Access (AD1.2)", () => {
   });
 
   it.each([
+    ["GET", "/api/section", undefined],
     ["POST", "/api/section", { title: "Ramen" }],
     ["PUT", "/api/section/1", { title: "Ramen" }],
     ["DELETE", "/api/section/1", undefined],

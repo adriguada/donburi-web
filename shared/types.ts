@@ -9,6 +9,10 @@ export interface Dish {
   price: number;
   /** Number of hot peppers shown next to the dish: 0 (not spicy) to MAX_SPICINESS. */
   spiciness: number;
+  /** False hides the dish from the public menu (CL1.2.7). */
+  active: boolean;
+  /** Shows the "NUEVO" badge next to the name (CL1.2.9). */
+  isNew: boolean;
 }
 
 export const MAX_SPICINESS = 3;
@@ -48,6 +52,10 @@ export interface DishInput {
   price: number;
   /** Integer from 0 to MAX_SPICINESS. Defaults to 0 when omitted. */
   spiciness?: number;
+  /** When omitted: a new dish is active, and an update leaves the state unchanged. */
+  active?: boolean;
+  /** When omitted: a new dish is not marked, and an update leaves the mark unchanged. */
+  isNew?: boolean;
 }
 
 export interface NewDishInput extends DishInput {

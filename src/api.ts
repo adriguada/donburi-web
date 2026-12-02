@@ -36,7 +36,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  /** Public menu: active dishes only. */
   getMenu: () => request<Menu>("GET", "/api/menu"),
+  /** Whole menu, inactive dishes included (admin only). */
+  getAdminMenu: () => request<Menu>("GET", "/api/section"),
   createSection: (input: SectionInput) => request<Section>("POST", "/api/section", input),
   updateSection: (id: number, input: SectionInput) => request<Section>("PUT", `/api/section/${id}`, input),
   deleteSection: (id: number) => request<void>("DELETE", `/api/section/${id}`),

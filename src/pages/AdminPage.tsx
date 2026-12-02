@@ -25,7 +25,7 @@ export function AdminPage() {
 
   const reload = useCallback(async () => {
     try {
-      setMenu(await api.getMenu());
+      setMenu(await api.getAdminMenu());
       setLoadError(null);
     } catch (error) {
       setLoadError(errorMessage(error));
@@ -35,7 +35,7 @@ export function AdminPage() {
   useEffect(() => {
     let cancelled = false;
     api
-      .getMenu()
+      .getAdminMenu()
       .then((loaded) => !cancelled && setMenu(loaded))
       .catch((error: unknown) => !cancelled && setLoadError(errorMessage(error)));
     return () => {

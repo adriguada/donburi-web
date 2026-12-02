@@ -13,8 +13,8 @@ const menu: Menu = {
       title: "Ramen",
       titleJa: "ラーメン",
       dishes: [
-        { id: 1, sectionId: 1, name: "Tonkotsu", description: "Caldo de cerdo cremoso", price: 13.5, spiciness: 0 },
-        { id: 2, sectionId: 1, name: "Tantanmen", description: null, price: 14, spiciness: 2 },
+        { id: 1, sectionId: 1, name: "Tonkotsu", description: "Caldo de cerdo cremoso", price: 13.5, spiciness: 0, active: true, isNew: false },
+        { id: 2, sectionId: 1, name: "Tantanmen", description: null, price: 14, spiciness: 2, active: true, isNew: false },
       ],
     },
     { id: 2, title: "Postres", titleJa: null, dishes: [] },
@@ -116,6 +116,16 @@ describe("MenuPage", () => {
     const instagram = within(footer).getByRole("link", { name: /instagram/i });
     expect(instagram).toHaveAttribute("href", `https://www.instagram.com/${restaurant.instagramHandle}/`);
     expect(instagram).toHaveAttribute("target", "_blank");
+  });
+
+  it('shows the "NUEVO" badge right after the name, only on dishes marked as new (CL1.2.9)', async () => {
+    const [tonkotsu, tantanmen] = menu.sections[0].dishes;
+    renderWithMenu({ sections: [{ ...menu.sections[0], dishes: [{ ...tonkotsu, isNew: true }, tantanmen] }] });
+    const dishes = await screen.findAllByTestId("dish");
+    const badge = within(dishes[0]).getByText("NUEVO");
+    expect(within(dishes[0]).getByTestId("dish-name").nextElementSibling).toBe(badge);
+    expect(within(dishes[0]).getByTestId("dish-name")).toHaveTextContent(/^Tonkotsu$/);
+    expect(within(dishes[1]).queryByText("NUEVO")).not.toBeInTheDocument();
   });
 
   it("shows the copyright notice in the footer (CL1.3.5)", async () => {

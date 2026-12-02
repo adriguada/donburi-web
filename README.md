@@ -31,16 +31,18 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 - Opening screen with the restaurant logo, an illustration of an octopus eating ramen, centred and as large as the screen allows, with the restaurant's name in Japanese running down right beside it; a bouncing **"Carta"** arrow invites the customer to scroll down (tapping it scrolls smoothly to the menu).
 - Sections (starters, ramen, stir-fries, desserts, drinks…) with a centred title and its **Japanese title** underneath (e.g. *Ramen* / ラーメン).
 - Each section can be collapsed (−) and expanded (+) with a smooth animation.
-- Each dish shows name, optional description and price, joined by a thin line; spicy dishes show **one to three chilli peppers** 🌶️.
+- Each dish shows name, optional description and price, joined by a thin line; spicy dishes show **one to three chilli peppers** 🌶️ and new ones a small blue **NUEVO** badge.
 - Empty sections — and an empty menu — show *"Work In Progress..."*.
 - The logo hides while scrolling down and comes back, smaller and without its lettering, when scrolling up.
-- Footer with address, phone number, WhatsApp and Instagram icons, and a copyright notice.
-- Warm, light design: the menu is read on a parchment panel decorated with sparse fine-line cherry blossoms in pastel red, with a large, soft *seigaiha* (wave) pattern on the opening screen and around the panel on wide screens; espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
+- Footer with address, a tap-to-call phone number, WhatsApp (its own number) and Instagram icons, and a copyright notice.
+- Warm, light design: the menu is read on a parchment panel with rounded top corners, decorated with sparse fine-line cherry blossoms in pastel red, with a large, soft *seigaiha* (wave) pattern on the opening screen and around the panel on wide screens; bold dish names and prices, dark heavier descriptions and generous spacing between sections for readability; espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
 
 ### Admin panel (`/admin/`)
 - Protected by **Cloudflare Access**: only the restaurant's own account can sign in.
 - Create, rename and delete sections (with an optional Japanese title); deleting asks for confirmation and removes the section's dishes.
 - Create, edit and delete dishes: name, optional description, price and spiciness level (0–3).
+- Activate or deactivate each dish with a sliding switch: inactive dishes disappear from the public menu, and so does a section whose dishes are all inactive.
+- Mark or unmark each dish as new with its outlined "NUEVO" button.
 - Reorder sections, and the dishes within each section, by **drag and drop** (mouse, touch or keyboard).
 - Section titles are unique across the menu and dish names unique within a section (case-insensitive); duplicates are rejected with a clear error and nothing changes.
 
@@ -73,7 +75,7 @@ flowchart LR
 
     subgraph Cloudflare["Cloudflare edge"]
         Access["Cloudflare Access<br/>(protects /admin,<br/>/api/section, /api/dish)"]
-        subgraph Worker["Worker: donburi-web"]
+        subgraph Worker["Worker: donburi-web<br/>donburi-ramen-bar.com"]
             Router["Router<br/>worker/index.ts"]
             Auth["JWT check<br/>worker/auth.ts"]
             Assets["Static assets<br/>(React SPA)"]
@@ -93,7 +95,7 @@ flowchart LR
 
 1. **Public pages and assets** (`/`, scripts, styles, images, fonts) are served directly from Workers Static Assets. Unknown paths fall back to `index.html` (single-page-app routing).
 2. **`/api/*` and `/admin*`** always run through the Worker first (`run_worker_first` in `wrangler.jsonc`).
-3. **`GET /api/menu`** is public: the Worker reads all sections and dishes from D1 and returns them as JSON (`Cache-Control: no-store`, so edits show instantly).
+3. **`GET /api/menu`** is public: the Worker reads the menu from D1 and returns it as JSON, without inactive dishes (`Cache-Control: no-store`, so edits show instantly).
 4. **Admin routes** are protected twice:
    - **Cloudflare Access** sits in front of `/admin`, `/api/section` and `/api/dish`. Unauthenticated visitors are redirected to the Cloudflare login, where the owner receives a one-time code by email.
    - **The Worker itself** then verifies the Access JWT (signature, issuer and audience) and checks that the token's email is in the `ADMIN_EMAILS` secret. This second barrier keeps the panel closed even if the Access policy were loosened by mistake, and also covers preview URLs that bypass the Access application.
@@ -103,13 +105,14 @@ flowchart LR
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/menu` | public | Full menu: sections in order, each with its dishes |
+| `GET` | `/api/menu` | public | Public menu: sections in order, each with its active dishes (sections with only inactive dishes are left out) |
+| `GET` | `/api/section` | admin | Whole menu, inactive dishes included |
 | `POST` | `/api/section` | admin | Create a section `{ title, titleJa? }` |
 | `PUT` | `/api/section/:id` | admin | Rename a section `{ title, titleJa? }` |
 | `DELETE` | `/api/section/:id` | admin | Delete a section and all its dishes |
 | `PUT` | `/api/section/order` | admin | Reorder sections `{ sectionIds: [...] }` (must list every section) |
-| `POST` | `/api/dish` | admin | Create a dish `{ sectionId, name, description?, price, spiciness? }` |
-| `PUT` | `/api/dish/:id` | admin | Update a dish `{ name, description?, price, spiciness? }` |
+| `POST` | `/api/dish` | admin | Create a dish `{ sectionId, name, description?, price, spiciness?, active?, isNew? }` (by default active and not new) |
+| `PUT` | `/api/dish/:id` | admin | Update a dish `{ name, description?, price, spiciness?, active?, isNew? }` (`active` and `isNew` are kept when omitted) |
 | `PUT` | `/api/dish/order` | admin | Reorder the dishes of a section `{ sectionId, dishIds: [...] }` (must list every dish of that section) |
 | `DELETE` | `/api/dish/:id` | admin | Delete a dish |
 
@@ -154,6 +157,8 @@ classDiagram
         description: string | null
         price: number  «euros»
         spiciness: number  «0–3»
+        active: boolean
+        isNew: boolean
     }
     Menu "1" *-- "0..*" Section : ordered
     Section "1" *-- "0..*" Dish : ordered, cascade delete
@@ -176,6 +181,8 @@ Created by the SQL files in [`migrations/`](migrations), applied in order:
 | | `price_cents` | `INTEGER ≥ 0` (the API exposes euros) |
 | | `spiciness` | `INTEGER 0–3` (migration 0003, replaced the old `is_spicy` flag) |
 | | `"order"` | `INT`, position within its section (migration 0005) |
+| | `active` | `INTEGER 0/1`, 1 by default (migration 0006) |
+| | `is_new` | `INTEGER 0/1`, 0 by default (migration 0007) |
 
 Uniqueness is enforced by the database itself, so two simultaneous requests can never create duplicates; the Worker maps the constraint error to a `409`.
 
@@ -194,7 +201,7 @@ flowchart LR
 |---|---|
 | [`index.ts`](worker/index.ts) | Entry point (`fetch` handler). Routes `/api/*` and `/admin*`, calls auth for protected routes, maps results to HTTP status codes and Spanish error messages, and hands everything else to the static assets. |
 | [`auth.ts`](worker/auth.ts) | Reads the Access token (`Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie), verifies it against the team's public keys with `jose`, and checks the email against `ADMIN_EMAILS`. Returns `ok` or a reason (`missing_token`, `invalid_token`, `forbidden_email`, `not_configured`). |
-| [`validation.ts`](worker/validation.ts) | Turns untrusted JSON into typed inputs (`SectionInput`, `DishInput`, `SectionOrderInput`), or returns a validation message. |
+| [`validation.ts`](worker/validation.ts) | Turns untrusted JSON into typed inputs (`SectionInput`, `DishInput`, `SectionOrderInput`, `DishOrderInput`), or returns a validation message. |
 | [`db.ts`](worker/db.ts) | All SQL. Maps rows to domain types (cents ↔ euros, `title_ja` ↔ `titleJa`), runs multi-statement changes (delete a section with its dishes, reorder sections or dishes) as atomic batches, and reports `not_found` / `conflict`. |
 
 ### Frontend modules (`src/`)
@@ -208,12 +215,17 @@ flowchart TD
     MenuPage --> Footer
     MenuPage --> Logo
     MenuPage -.-> useShowOnScrollUp["hooks/useShowOnScrollUp"]
+    MenuSection --> NewBadge
     MenuSection --> SpicyIcon
     AdminPage --> AdminSection
     AdminPage --> SectionForm
+    AdminSection --> ActiveSwitch
+    AdminSection --> NewToggle
     AdminSection --> DishForm
     AdminSection --> SectionForm
     AdminSection --> ConfirmDialog
+    AdminPage -.-> useSortableSensors["hooks/useSortableSensors"]
+    AdminSection -.-> useSortableSensors
     MenuPage -.-> api["api.ts"]
     AdminPage -.-> api
     AdminSection -.-> api
@@ -222,12 +234,12 @@ flowchart TD
 | Area | Files | Notes |
 |---|---|---|
 | Routing | [`App.tsx`](src/App.tsx), [`routes.ts`](src/routes.ts) | No router library: `/admin…` renders the admin panel, anything else the menu. |
-| Public menu | [`pages/MenuPage.tsx`](src/pages/MenuPage.tsx), [`components/`](src/components) | `Hero` (opening screen), `MenuSection` (collapsible section), `SpicyIcon`, `Footer`, `Logo` (full or compact variant). |
-| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section whose dishes form their own sortable list), `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering (sections and dishes) is optimistic and rolls back on error. Drag sensors are shared via `hooks/useSortableSensors.ts`. |
+| Public menu | [`pages/MenuPage.tsx`](src/pages/MenuPage.tsx), [`components/`](src/components) | `Hero` (opening screen), `MenuSection` (collapsible section), `NewBadge`, `SpicyIcon`, `Footer`, `Logo` (full or compact variant). |
+| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section whose dishes form their own sortable list), `ActiveSwitch`, `NewToggle`, `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering (sections and dishes) is optimistic and rolls back on error. Drag sensors are shared via `hooks/useSortableSensors.ts`. |
 | Data access | [`api.ts`](src/api.ts) | Typed `fetch` wrapper for every endpoint; turns error responses into `ApiRequestError` with the server's message. |
 | Behaviour | [`hooks/useShowOnScrollUp.ts`](src/hooks/useShowOnScrollUp.ts) | Reports scroll direction and whether the page is at the top, to hide, show or shrink the logo header. |
-| Configuration | [`config.ts`](src/config.ts), [`format.ts`](src/format.ts) | Restaurant address, phone and Instagram; price (`es-ES`, EUR) and spiciness label formatting. |
-| Styling | [`index.css`](src/index.css), [`App.css`](src/App.css), [`assets/`](src/assets) | Design tokens (colours, font), layout, phone breakpoint (`max-width: 599px`) and the SVG artwork. |
+| Configuration | [`config.ts`](src/config.ts), [`format.ts`](src/format.ts) | Restaurant address, phone, WhatsApp and Instagram, copyright holder; price (`es-ES`, EUR) and spiciness label formatting. |
+| Styling | [`index.css`](src/index.css), [`App.css`](src/App.css), [`assets/`](src/assets) | Design tokens (colours, font), layout, phone breakpoint (`max-width: 599px`) and the SVG/WebP artwork. |
 
 ---
 
@@ -238,11 +250,14 @@ Everything runs on Cloudflare's network; there are no servers, containers or VMs
 | Resource | Name | Purpose | Defined in |
 |---|---|---|---|
 | Worker | `donburi-web` | Runs the API and serves the SPA | `wrangler.jsonc` (`main: worker/index.ts`) |
-| Static assets | binding `ASSETS` | The Vite build (HTML, JS, CSS, fonts, SVGs) | `wrangler.jsonc` `assets` |
+| Custom domain | `donburi-ramen-bar.com` | Public address; Cloudflare manages its DNS record and certificate | `wrangler.jsonc` `routes` |
+| workers.dev address | `donburi-web.donburi-ramen.workers.dev` | Original address, kept active | `wrangler.jsonc` `workers_dev` |
+| HTTP → HTTPS redirect | *Always Use HTTPS* | Redirects plain HTTP requests | Cloudflare dashboard (SSL/TLS → Edge Certificates) |
+| Static assets | binding `ASSETS` | The Vite build (HTML, JS, CSS, fonts, SVGs, WebPs) | `wrangler.jsonc` `assets` |
 | D1 database | `donburi-db`, binding `DB` | Sections and dishes | `wrangler.jsonc` `d1_databases`, schema in `migrations/` |
 | Variables | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Identify the Access team and application (not secret) | `wrangler.jsonc` `vars` |
 | Secret | `ADMIN_EMAILS` | Comma-separated list of administrator emails | `wrangler secret put` (never in the repo) |
-| Access application | self-hosted, on the Worker's hostname | Login in front of `admin`, `api/section`, `api/dish` | Cloudflare Zero Trust dashboard |
+| Access application | self-hosted, one application covering both hostnames | Login in front of `admin`, `api/section`, `api/dish` | Cloudflare Zero Trust dashboard |
 | Access policy | Allow → Emails | Only the restaurant's account may sign in | Cloudflare Zero Trust dashboard |
 
 **Design choices:**
@@ -261,9 +276,9 @@ All tests run with **Vitest**, split into three projects (see [`vitest.config.ts
 
 | Suite | Count | Runs in | What it covers |
 |---|---|---|---|
-| **worker** — [`test/worker/`](test/worker) | 80 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
-| **client** — [`test/client/`](test/client) | 31 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete dishes, validation and server errors). |
-| **e2e** — [`test/e2e/`](test/e2e) | 19 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC3** (public menu) and **PIA1–PIA9** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
+| **worker** — [`test/worker/`](test/worker) | 94 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
+| **client** — [`test/client/`](test/client) | 35 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete/activate dishes, validation and server errors). |
+| **e2e** — [`test/e2e/`](test/e2e) | 23 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC3** (public menu) and **PIA1–PIA13** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
 
 The **worker** and **client** suites clean the database or stub the network before each test. The **e2e** suite starts its own dev server on port 5317 with a separate local database (`.wrangler/e2e-state`), applies the migrations, and seeds and resets data through the API, so it never touches your development data.
 
@@ -330,7 +345,7 @@ npm run cf-typegen   # regenerate worker-configuration.d.ts after editing wrangl
 
 ### Restaurant details and artwork
 - Address, phone, WhatsApp number (both with country code) and Instagram handle: [`src/config.ts`](src/config.ts).
-- Logo, frame, footer band, background pattern and opening illustration: [`src/assets/`](src/assets). The illustration is split in two WebPs rendered from the vector original (not in the repo), recoloured to the ink brown, with an XMP copyright profile: `pulpo-y-cuenco.webp` (932×1500) and `letras-japonesas.webp` (242×1773, sized to fill the screen height on high-density phones). If the artwork changes, render the vector at high resolution with ImageMagick and add the profile with `-profile rights.xmp`. Copyright holder and year: `copyright` in `src/config.ts`. The seigaiha pattern colours are hard-coded in `seigaiha.svg`; keep them in sync with `--paper` in `src/index.css`.
+- Logo, frame, footer band, background pattern and opening illustration: [`src/assets/`](src/assets). The illustration is split in two black, transparent WebPs with an XMP copyright profile: `pulpo-y-cuenco.webp` (714×1163, cut out of the owner's PNG: white made transparent, lettering removed) and `letras-japonesas.webp` (242×1773, rendered from the vector original, shown beside the octopus). The originals are not in the repo. If the artwork changes, add the profile with ImageMagick (`-profile rights.xmp`) and update `--octopus-ratio` in `src/App.css`. Copyright holder and year: `copyright` in `src/config.ts`. The seigaiha pattern colours are hard-coded in `seigaiha.svg`; keep them in sync with `--paper` in `src/index.css`. The cherry blossoms are `sakura.svg`; their strength is the `opacity` of `.menu-body::before` in `src/App.css`.
 
 ---
 
@@ -357,7 +372,7 @@ Run the same `migrations apply … --remote` command whenever a new file is adde
 ```bash
 npm run deploy
 ```
-This builds the app and publishes the Worker at the custom domain in `routes` (`wrangler.jsonc`; the domain must be in the same Cloudflare account) and at `https://donburi-web.<your-subdomain>.workers.dev` (`workers_dev: true`). The public menu works straight away; the admin routes return an error until authentication is set up — they fail closed.
+This builds the app and publishes the Worker at the custom domain in `routes` (`wrangler.jsonc`; the domain must be in the same Cloudflare account) and at `https://donburi-web.<your-subdomain>.workers.dev` (`workers_dev: true`). To use another domain, change `routes`; a hostname that already has a CNAME record cannot be used. In the dashboard, turn on **SSL/TLS → Edge Certificates → Always Use HTTPS** for the domain. The public menu works straight away; the admin routes return an error until authentication is set up — they fail closed.
 
 ### 4. Set up Cloudflare Access
 In the Cloudflare dashboard:
@@ -387,11 +402,12 @@ npm run deploy
 ```
 
 ### 7. Verify
+On the custom domain (a brand-new domain can take a while to resolve on networks that cached its absence):
 - `/` and `/api/menu` load without logging in.
 - `/admin/` redirects to the Cloudflare login; after entering the one-time code sent to the administrator's email, the panel opens.
 - Any other email is refused by Access; if it ever got through, the Worker answers *"Tu cuenta no tiene permiso para administrar la carta."* (HTTP 403).
 
-To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrangler d1 delete donburi-db`, and delete the Access application and its policies in Zero Trust.
+To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrangler d1 delete donburi-db`, and delete the Access application and its policies in Zero Trust. The domain registration is separate.
 
 ---
 
@@ -403,16 +419,17 @@ To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrang
 ├── src/                 React app
 │   ├── pages/           MenuPage (public) and AdminPage
 │   ├── components/      Menu components; admin/ for the panel
-│   ├── hooks/           useShowOnScrollUp
-│   ├── assets/          Logo, frame, footer band, background (SVG) and illustration in two parts (WebP)
+│   ├── hooks/           useShowOnScrollUp, useSortableSensors
+│   ├── assets/          Logo, frame, footer band, wave and blossom patterns (SVG), illustration in two parts (WebP)
 │   ├── api.ts           Typed API client
-│   └── config.ts        Restaurant contact details
+│   └── config.ts        Restaurant contact details and copyright
+├── public/              Favicon and _headers (X-Robots-Tag)
 ├── migrations/          D1 schema, applied in order
 ├── test/
 │   ├── worker/          API + auth tests (workerd)
 │   ├── client/          React component tests (jsdom)
 │   └── e2e/             Selenium integration tests
-├── wrangler.jsonc       Worker, assets, D1 binding and Access settings
+├── wrangler.jsonc       Worker, custom domain, assets, D1 binding and Access settings
 ├── vite.config.ts       Vite + Cloudflare plugin
 ├── vitest.config.ts     The three test projects
 ├── requirements.md      Functional requirements and test plan (Spanish)
@@ -428,6 +445,7 @@ To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrang
 - [x] Admin panel: CRUD for sections and dishes, drag-and-drop ordering of both
 - [x] Cloudflare Access login plus Worker-side token and email verification
 - [x] Worker, React and Selenium test suites
-- [x] Deployed on Cloudflare Workers + D1
+- [x] Deployed on Cloudflare Workers + D1, at https://donburi-ramen-bar.com
 - [ ] Language switcher (Spanish, English, German, French, Portuguese) — requirement CL1.4
 - [ ] QR code for the tables
+- [ ] `www` redirect to the main domain

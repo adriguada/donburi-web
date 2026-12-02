@@ -62,7 +62,9 @@ async function requireAdmin(request: Request, env: AppEnv): Promise<Response | n
 
 async function handleSections(request: Request, env: AppEnv, rawId: string | undefined): Promise<Response> {
   if (rawId === undefined) {
-    if (request.method !== "POST") return methodNotAllowed(["POST"]);
+    // Whole menu for the admin panel, inactive dishes included.
+    if (request.method === "GET") return json(await db.getMenu(env.DB));
+    if (request.method !== "POST") return methodNotAllowed(["GET", "POST"]);
     const input = await readBody(request, parseSectionInput);
     if (!input.ok) return error("VALIDATION_ERROR", input.message, 400);
     const result = await db.createSection(env.DB, input.value);
@@ -149,7 +151,7 @@ async function handleDishes(request: Request, env: AppEnv, rawId: string | undef
 async function handleApi(request: Request, env: AppEnv, path: string): Promise<Response> {
   if (path === "/api/menu") {
     if (request.method !== "GET") return methodNotAllowed(["GET"]);
-    return json(await db.getMenu(env.DB));
+    return json(await db.getPublicMenu(env.DB));
   }
 
   const match = /^\/api\/(section|dish)(?:\/([^/]+))?\/?$/.exec(path);

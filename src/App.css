@@ -36,12 +36,8 @@
   width: 100%;
   min-height: 0;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
-}
-@media (min-width: 600px) {
-  .menu-body {
-    border-radius: 14px 14px 0 0;
-    box-shadow: 0 -2px 24px rgb(60 35 20 / 0.08);
-  }
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -2px 24px rgb(60 35 20 / 0.08);
 }
 /* Fine-line cherry blossoms (pastel red) on the plain panel, as their own
    layer under the text: sparse and thin so the menu stays easy to read. */
@@ -161,7 +157,7 @@
   border: 0;
   cursor: pointer;
   font-size: 1.4rem;
-  font-weight: 700;
+  font-weight: 800;
   text-align: center;
 }
 .menu-section-toggle .toggle-icon {
@@ -227,6 +223,9 @@
 .dish-name {
   font-weight: 700;
 }
+.menu-section .dish-name {
+  font-size: 1.12rem;
+}
 /* Thin continuous line between dish and price, sitting on the baseline like "_". */
 .dish-rule {
   flex: 1;
@@ -244,7 +243,23 @@
   font-size: 0.92rem;
   margin-top: 2px;
 }
+/* Small blue "NUEVO" badge to the right of the dish name. */
+.new-badge {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: 0.15em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--new);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
 .spicy {
+  flex: none;
+  white-space: nowrap;
   font-size: 0.95em;
 }
 .wip {
@@ -280,7 +295,7 @@
    75% of its maximum size; the lettering then takes all the room left on the
    right, up to the art's full height. */
 .menu-page {
-  --octopus-ratio: 0.6213; /* pulpo-y-cuenco.webp, 932x1500 */
+  --octopus-ratio: 0.6139; /* pulpo-y-cuenco.webp, 714x1163 */
   --letters-ratio: 0.1365; /* letras-japonesas.webp, 242x1773 */
   --art-gap: 10px;
   --carta-height: 90px;
@@ -634,6 +649,80 @@ button.dish-drag-handle {
   position: relative;
   background: var(--surface);
 }
+/* Inactive dish: dimmed; its controls keep full strength. */
+.admin-dish.inactive .admin-dish-info > :not(.inactive-label) {
+  opacity: 0.55;
+}
+.inactive-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+/* Dish controls: [switch] [edit] [delete], with "NUEVO" under edit and delete. */
+.dish-actions {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-items: center;
+  align-items: center;
+}
+.dish-actions .new-toggle {
+  grid-column: 2 / span 2;
+}
+/* Outlined "NUEVO" button: greyish when off, blue when the dish is marked as new. */
+button.new-toggle {
+  flex: none;
+  align-self: center;
+  padding: 3px 7px;
+  border: 1.5px solid var(--new-off);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--new-off);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+}
+button.new-toggle[aria-pressed="true"] {
+  border-color: var(--new);
+  color: var(--new);
+}
+/* Sliding on/off switch. */
+button.active-switch {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border-radius: 13px;
+  background: var(--line);
+  transition: background 0.2s ease;
+}
+button.active-switch[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.active-switch-thumb {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(60 35 20 / 0.35);
+  transition: transform 0.2s ease;
+}
+button.active-switch[aria-checked="true"] .active-switch-thumb {
+  transform: translateX(18px);
+}
+@media (prefers-reduced-motion: reduce) {
+  button.active-switch,
+  .active-switch-thumb {
+    transition: none;
+  }
+}
 .admin-dish.dragging {
   z-index: 5;
   border-radius: 6px;
@@ -731,23 +820,19 @@ button.dish-drag-handle {
 /* Smaller type and a smaller logo frame so more of the menu fits on screen.
    Base size is 17px here (index.css); keep names ≥17px and descriptions ≥15px. */
 @media (max-width: 599px) {
-  /* Soft fade from the patterned page into the plain menu panel. */
-  .menu-body {
-    --panel-fade: 44px;
-    padding-top: var(--panel-fade);
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--paper) 94%, transparent) var(--panel-fade)
-    );
-  }
-  /* The blossoms fade in together with the panel. */
-  .menu-body::before {
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--panel-fade));
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--panel-fade));
-  }
   .menu-main {
     gap: 22px;
+  }
+  /* Dish controls in two rows of two, leaving more room for the dish:
+     [edit] [delete] / [NUEVO] [switch]. */
+  .dish-actions {
+    grid-template-columns: auto auto;
+  }
+  .dish-actions .new-toggle {
+    grid-column: auto;
+  }
+  .dish-actions .active-switch {
+    order: 1;
   }
   .menu-section-toggle {
     font-size: 1.25rem; /* 20px */

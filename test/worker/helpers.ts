@@ -32,7 +32,7 @@ export async function createSection(title: string): Promise<{ id: number; title:
 export async function createDish(
   sectionId: number,
   name: string,
-  extra: { description?: string | null; price?: number; spiciness?: number } = {},
+  extra: { description?: string | null; price?: number; spiciness?: number; active?: boolean } = {},
 ): Promise<{ id: number; name: string }> {
   const response = await call("POST", "/api/dish", {
     sectionId,
@@ -40,6 +40,7 @@ export async function createDish(
     description: extra.description ?? null,
     price: extra.price ?? 10,
     spiciness: extra.spiciness ?? 0,
+    active: extra.active,
   });
   if (response.status !== 201) throw new Error(`createDish failed: ${response.status}`);
   return response.json();
@@ -47,5 +48,11 @@ export async function createDish(
 
 export async function getMenu() {
   const response = await call("GET", "/api/menu");
+  return (await response.json()) as import("../../shared/types").Menu;
+}
+
+/** The whole menu as the admin panel sees it, inactive dishes included. */
+export async function getAdminMenu() {
+  const response = await call("GET", "/api/section");
   return (await response.json()) as import("../../shared/types").Menu;
 }

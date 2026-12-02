@@ -13,8 +13,8 @@ const ramenMenu: Menu = {
       title: "Ramen",
       titleJa: "ラーメン",
       dishes: [
-        { id: 10, sectionId: 1, name: "Shoyu", description: "Clásico", price: 12, spiciness: 0 },
-        { id: 11, sectionId: 1, name: "Miso", description: null, price: 12.5, spiciness: 1 },
+        { id: 10, sectionId: 1, name: "Shoyu", description: "Clásico", price: 12, spiciness: 0, active: true, isNew: false },
+        { id: 11, sectionId: 1, name: "Miso", description: null, price: 12.5, spiciness: 1, active: true, isNew: false },
       ],
     },
   ],
@@ -36,7 +36,7 @@ describe("AdminPage", () => {
   it("adds a new section (AD1.1.1)", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(
+      "GET /api/section": menuSequence(
         { sections: [] },
         { sections: [{ id: 1, title: "Entrantes", titleJa: "前菜", dishes: [] }] },
       ),
@@ -58,7 +58,7 @@ describe("AdminPage", () => {
 
   it("requires a name for a new section without calling the API (AD1.1.1.1)", async () => {
     const user = userEvent.setup();
-    const fetchMock = mockFetch({ "GET /api/menu": menuSequence({ sections: [] }) });
+    const fetchMock = mockFetch({ "GET /api/section": menuSequence({ sections: [] }) });
     render(<AdminPage />);
     await user.click(await screen.findByRole("button", { name: "Añadir sección" }));
     expect(screen.getByRole("alert")).toHaveTextContent("El nombre de la sección es obligatorio.");
@@ -68,7 +68,7 @@ describe("AdminPage", () => {
   it("shows the API error when the section already exists (AD1.1.1.1.1)", async () => {
     const user = userEvent.setup();
     mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu),
+      "GET /api/section": menuSequence(ramenMenu),
       "POST /api/section": () => ({
         status: 409,
         body: { error: "SECTION_EXISTS", message: "Ya existe una sección con ese nombre en la carta." },
@@ -84,7 +84,7 @@ describe("AdminPage", () => {
     const user = userEvent.setup();
     const renamed: Menu = { sections: [{ ...ramenMenu.sections[0], title: "Ramens" }] };
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu, renamed),
+      "GET /api/section": menuSequence(ramenMenu, renamed),
       "PUT /api/section/1": () => ({ status: 200, body: renamed.sections[0] }),
     });
     render(<AdminPage />);
@@ -102,7 +102,7 @@ describe("AdminPage", () => {
   it("sends no Japanese title when the field is left blank", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence({ sections: [] }),
+      "GET /api/section": menuSequence({ sections: [] }),
       "POST /api/section": () => ({ status: 201, body: { id: 1, title: "Bebidas", titleJa: null, dishes: [] } }),
     });
     render(<AdminPage />);
@@ -115,7 +115,7 @@ describe("AdminPage", () => {
   it("asks for confirmation before deleting a section (AD1.1.3.1)", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu, { sections: [] }),
+      "GET /api/section": menuSequence(ramenMenu, { sections: [] }),
       "DELETE /api/section/1": () => ({ status: 204 }),
     });
     render(<AdminPage />);
@@ -136,10 +136,10 @@ describe("AdminPage", () => {
   it("adds a dish with name, description, price and spiciness (AD1.1.2.2.1)", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu),
+      "GET /api/section": menuSequence(ramenMenu),
       "POST /api/dish": () => ({
         status: 201,
-        body: { id: 12, sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3 },
+        body: { id: 12, sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3, active: true, isNew: false },
       }),
     });
     render(<AdminPage />);
@@ -163,7 +163,7 @@ describe("AdminPage", () => {
 
   it("validates the dish price before calling the API", async () => {
     const user = userEvent.setup();
-    const fetchMock = mockFetch({ "GET /api/menu": menuSequence(ramenMenu) });
+    const fetchMock = mockFetch({ "GET /api/section": menuSequence(ramenMenu) });
     render(<AdminPage />);
     await user.click(await screen.findByText("Añadir plato", { selector: "summary" }));
     const form = screen.getByTestId("add-dish-form");
@@ -177,7 +177,7 @@ describe("AdminPage", () => {
   it("edits a dish and keeps the form open with the error on a duplicate name (AD1.1.2.2.2)", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu),
+      "GET /api/section": menuSequence(ramenMenu),
       "PUT /api/dish/11": () => ({
         status: 409,
         body: { error: "DISH_EXISTS", message: "Ya existe un plato con ese nombre en esta sección." },
@@ -203,7 +203,7 @@ describe("AdminPage", () => {
 
   it("gives every dish a drag handle to reorder it, except the one being edited (AD1.1.2.2.4.1)", async () => {
     const user = userEvent.setup();
-    mockFetch({ "GET /api/menu": menuSequence(ramenMenu) });
+    mockFetch({ "GET /api/section": menuSequence(ramenMenu) });
     render(<AdminPage />);
     const section = await screen.findByRole("region", { name: "Ramen" });
     expect(within(section).getByRole("button", { name: "Mover el plato Shoyu" })).toBeInTheDocument();
@@ -215,11 +215,78 @@ describe("AdminPage", () => {
     expect(within(section).getByRole("button", { name: "Mover el plato Shoyu" })).toBeInTheDocument();
   });
 
+  it("deactivates and reactivates a dish with its switch, keeping its data (AD1.1.2.2.5)", async () => {
+    const user = userEvent.setup();
+    const [shoyu, miso] = ramenMenu.sections[0].dishes;
+    const misoOff: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [shoyu, { ...miso, active: false }] }] };
+    const fetchMock = mockFetch({
+      "GET /api/section": menuSequence(ramenMenu, misoOff, ramenMenu),
+      "PUT /api/dish/11": () => ({ status: 200, body: miso }),
+    });
+    render(<AdminPage />);
+    const toggle = () => screen.getByRole("switch", { name: "Mostrar el plato Miso en la carta" });
+    await screen.findAllByTestId("admin-dish");
+    expect(toggle()).toBeChecked();
+    expect(screen.queryByText("Desactivado")).not.toBeInTheDocument();
+
+    await user.click(toggle());
+    await waitFor(() => expect(toggle()).not.toBeChecked());
+    expect(screen.getByText("Desactivado")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Mostrar el plato Shoyu en la carta" })).toBeChecked();
+
+    await user.click(toggle());
+    await waitFor(() => expect(toggle()).toBeChecked());
+    const data = { name: "Miso", description: null, price: 12.5, spiciness: 1 };
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([
+      { ...data, active: false },
+      { ...data, active: true },
+    ]);
+  });
+
+  it("marks and unmarks a dish as new with its button, without touching its state (AD1.1.2.2.6)", async () => {
+    const user = userEvent.setup();
+    const [shoyu, miso] = ramenMenu.sections[0].dishes;
+    const misoNew: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [shoyu, { ...miso, isNew: true }] }] };
+    const fetchMock = mockFetch({
+      "GET /api/section": menuSequence(ramenMenu, misoNew, ramenMenu),
+      "PUT /api/dish/11": () => ({ status: 200, body: miso }),
+    });
+    render(<AdminPage />);
+    await screen.findAllByTestId("admin-dish");
+    const button = () => screen.getByRole("button", { name: "Marcar el plato Miso como nuevo" });
+    expect(button()).toHaveTextContent("NUEVO");
+    expect(button()).toHaveAttribute("aria-pressed", "false");
+    await user.click(button());
+    await waitFor(() => expect(button()).toHaveAttribute("aria-pressed", "true"));
+    await user.click(button());
+    await waitFor(() => expect(button()).toHaveAttribute("aria-pressed", "false"));
+    const data = { name: "Miso", description: null, price: 12.5, spiciness: 1 };
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([
+      { ...data, isNew: true },
+      { ...data, isNew: false },
+    ]);
+  });
+
+  it("shows the error and keeps the state when the switch cannot be saved", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/section": menuSequence(ramenMenu),
+      "PUT /api/dish/11": () => ({ status: 404, body: { error: "NOT_FOUND", message: "El plato no existe." } }),
+    });
+    render(<AdminPage />);
+    await screen.findAllByTestId("admin-dish");
+    const toggle = screen.getByRole("switch", { name: "Mostrar el plato Miso en la carta" });
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("El plato no existe.");
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeEnabled();
+  });
+
   it("deletes a dish (AD1.1.2.2.3)", async () => {
     const user = userEvent.setup();
     const withoutMiso: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [ramenMenu.sections[0].dishes[0]] }] };
     const fetchMock = mockFetch({
-      "GET /api/menu": menuSequence(ramenMenu, withoutMiso),
+      "GET /api/section": menuSequence(ramenMenu, withoutMiso),
       "DELETE /api/dish/11": () => ({ status: 204 }),
     });
     render(<AdminPage />);

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { call, createDish, createSection, getMenu } from "./helpers";
+import { call, createDish, createSection, getAdminMenu, getMenu } from "./helpers";
 
 describe("GET /api/menu", () => {
   it("returns an empty menu when there are no sections (CL1.5)", async () => {
@@ -141,7 +141,7 @@ describe("sections", () => {
   });
 
   it("rejects unsupported methods", async () => {
-    expect((await call("GET", "/api/section")).status).toBe(405);
+    expect((await call("PUT", "/api/section", { title: "x" })).status).toBe(405);
     expect((await call("POST", "/api/section/1", { title: "x" })).status).toBe(405);
   });
 });
@@ -164,6 +164,8 @@ describe("dishes", () => {
       description: "Picante con sésamo",
       price: 14.9,
       spiciness: 2,
+      active: true,
+      isNew: false,
     });
   });
 
@@ -243,6 +245,8 @@ describe("dishes", () => {
       description: null,
       price: 13.25,
       spiciness: 2,
+      active: true,
+      isNew: false,
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -252,6 +256,8 @@ describe("dishes", () => {
       description: null,
       price: 13.25,
       spiciness: 2,
+      active: true,
+      isNew: false,
     });
   });
 
@@ -408,5 +414,103 @@ describe("PUT /api/dish/order (AD1.1.2.2.4: ordenar platos)", () => {
 
   it("only accepts PUT", async () => {
     expect((await call("POST", "/api/dish/order", { sectionId: 1, dishIds: [] })).status).toBe(405);
+  });
+});
+
+describe("active dishes (CL1.2.7, CL1.2.8, AD1.1.2.2.5)", () => {
+  const dish = { name: "Miso", price: 12, spiciness: 1 };
+  const shown = async () => (await getMenu()).sections.map((s) => [s.title, s.dishes.map((d) => d.name)]);
+
+  it("shows only the active dishes on the public menu; the admin menu has them all", async () => {
+    const section = await createSection("Ramen");
+    await createDish(section.id, "Shoyu");
+    await createDish(section.id, "Miso", { active: false });
+    await createDish(section.id, "Tonkotsu");
+
+    expect(await shown()).toEqual([["Ramen", ["Shoyu", "Tonkotsu"]]]);
+    expect((await getAdminMenu()).sections[0].dishes.map((d) => [d.name, d.active])).toEqual([
+      ["Shoyu", true],
+      ["Miso", false],
+      ["Tonkotsu", true],
+    ]);
+  });
+
+  it("hides a dish when deactivated and shows it again, in its place, when reactivated", async () => {
+    const section = await createSection("Ramen");
+    await createDish(section.id, "Shoyu");
+    const miso = await createDish(section.id, "Miso");
+    await createDish(section.id, "Tonkotsu");
+
+    const off = await call("PUT", `/api/dish/${miso.id}`, { ...dish, active: false });
+    expect(await off.json()).toMatchObject({ name: "Miso", active: false });
+    expect(await shown()).toEqual([["Ramen", ["Shoyu", "Tonkotsu"]]]);
+
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, active: true });
+    expect(await shown()).toEqual([["Ramen", ["Shoyu", "Miso", "Tonkotsu"]]]);
+  });
+
+  it("hides a section whose dishes are all inactive, but keeps one that has no dishes (CL1.2.5)", async () => {
+    const ramen = await createSection("Ramen");
+    await createDish(ramen.id, "Shoyu", { active: false });
+    await createDish(ramen.id, "Miso", { active: false });
+    await createSection("Postres");
+
+    expect(await shown()).toEqual([["Postres", []]]);
+    expect((await getAdminMenu()).sections.map((s) => s.title)).toEqual(["Ramen", "Postres"]);
+  });
+
+  it("creates dishes as active, and editing one without `active` keeps its state", async () => {
+    const section = await createSection("Ramen");
+    const miso = await createDish(section.id, "Miso");
+    expect((await getAdminMenu()).sections[0].dishes[0].active).toBe(true);
+
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, active: false });
+    const edited = await call("PUT", `/api/dish/${miso.id}`, { ...dish, price: 13 });
+    expect(await edited.json()).toMatchObject({ price: 13, active: false });
+  });
+
+  it("can still reorder a section that has inactive dishes", async () => {
+    const section = await createSection("Ramen");
+    const shoyu = await createDish(section.id, "Shoyu");
+    const miso = await createDish(section.id, "Miso", { active: false });
+    const response = await call("PUT", "/api/dish/order", { sectionId: section.id, dishIds: [miso.id, shoyu.id] });
+    expect(response.status).toBe(200);
+    expect((await getAdminMenu()).sections[0].dishes.map((d) => d.name)).toEqual(["Miso", "Shoyu"]);
+  });
+
+  it.each(["yes", 1, null])("rejects active = %j", async (active) => {
+    const section = await createSection("Ramen");
+    const response = await call("POST", "/api/dish", { ...dish, sectionId: section.id, active });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("new dishes (CL1.2.9, AD1.1.2.2.6)", () => {
+  const dish = { name: "Miso", price: 12, spiciness: 1 };
+
+  it("marks and unmarks a dish as new, and the public menu shows it", async () => {
+    const section = await createSection("Ramen");
+    const miso = await createDish(section.id, "Miso");
+    const isNew = async () => (await getMenu()).sections[0].dishes[0].isNew;
+    expect(await isNew()).toBe(false);
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, isNew: true });
+    expect(await isNew()).toBe(true);
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, isNew: false });
+    expect(await isNew()).toBe(false);
+  });
+
+  it("changes `isNew` and `active` independently, and editing without them keeps both", async () => {
+    const section = await createSection("Ramen");
+    const created = await call("POST", "/api/dish", { ...dish, sectionId: section.id, isNew: true });
+    const { id } = (await created.json()) as { id: number };
+    await call("PUT", `/api/dish/${id}`, { ...dish, active: false });
+    const edited = await call("PUT", `/api/dish/${id}`, { ...dish, price: 13 });
+    expect(await edited.json()).toMatchObject({ price: 13, active: false, isNew: true });
+  });
+
+  it.each(["yes", 1, null])("rejects isNew = %j", async (isNew) => {
+    const section = await createSection("Ramen");
+    const response = await call("POST", "/api/dish", { ...dish, sectionId: section.id, isNew });
+    expect(response.status).toBe(400);
   });
 });
