@@ -1,5 +1,7 @@
 import {
+  ALLERGENS,
   MAX_SPICINESS,
+  type Allergen,
   type DishInput,
   type DishOrderInput,
   type NewDishInput,
@@ -87,6 +89,10 @@ export function parseDishOrder(body: unknown): Parsed<DishOrderInput> {
   return { ok: true, value: { sectionId, dishIds: ids } };
 }
 
+function isAllergen(value: unknown): value is Allergen {
+  return (ALLERGENS as readonly unknown[]).includes(value);
+}
+
 export function parseDishInput(body: unknown): Parsed<DishInput> {
   if (!isRecord(body)) return { ok: false, message: "El cuerpo de la petición debe ser un objeto JSON." };
 
@@ -127,7 +133,17 @@ export function parseDishInput(body: unknown): Parsed<DishInput> {
     return { ok: false, message: 'El campo "isNew" debe ser true o false.' };
   }
 
-  return { ok: true, value: { name: name.value, description, price, spiciness, active, isNew } };
+  const allergens = body.allergens;
+  if (allergens !== undefined) {
+    if (!Array.isArray(allergens) || !allergens.every(isAllergen)) {
+      return { ok: false, message: 'El campo "allergens" debe ser una lista de alérgenos válidos.' };
+    }
+    if (new Set(allergens).size !== allergens.length) {
+      return { ok: false, message: 'El campo "allergens" no puede contener alérgenos repetidos.' };
+    }
+  }
+
+  return { ok: true, value: { name: name.value, description, price, spiciness, active, isNew, allergens } };
 }
 
 export function parseNewDishInput(body: unknown): Parsed<NewDishInput> {

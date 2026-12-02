@@ -2,10 +2,13 @@ import { useId, useState, type FormEvent } from "react";
 import { MAX_SPICINESS, type Dish, type DishInput } from "../../../shared/types";
 import { errorMessage } from "../../api";
 import { spicinessLabel } from "../../format";
+import { AllergenPicker } from "./AllergenPicker";
+import { NewToggle } from "./NewToggle";
 
 const SPICINESS_LEVELS = Array.from({ length: MAX_SPICINESS + 1 }, (_, level) => level);
 
 interface Props {
+  /** The dish being edited; none to add a new one (without the "NUEVO" and allergen controls). */
   dish?: Dish;
   submitLabel: string;
   /** Persists the dish. Throwing shows the error message and keeps the form open. */
@@ -19,6 +22,8 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
   const [description, setDescription] = useState(dish?.description ?? "");
   const [price, setPrice] = useState(dish ? String(dish.price) : "");
   const [spiciness, setSpiciness] = useState(dish?.spiciness ?? 0);
+  const [isNew, setIsNew] = useState(dish?.isNew ?? false);
+  const [allergens, setAllergens] = useState(dish?.allergens ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -45,6 +50,7 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
         description: description.trim() || null,
         price: parsedPrice,
         spiciness,
+        ...(dish && { isNew, allergens }),
       });
       if (!dish) reset();
     } catch (err) {
@@ -117,6 +123,12 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
           </div>
         </fieldset>
       </div>
+      {dish && (
+        <>
+          <NewToggle dishName={dish.name} isNew={isNew} onChange={setIsNew} />
+          <AllergenPicker dishName={dish.name} allergens={allergens} onChange={setAllergens} />
+        </>
+      )}
       {error && (
         <p className="form-error" role="alert" data-testid="form-error">
           {error}

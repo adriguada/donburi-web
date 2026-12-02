@@ -31,7 +31,9 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 - Opening screen with the restaurant logo, an illustration of an octopus eating ramen, centred and as large as the screen allows, with the restaurant's name in Japanese running down right beside it; a bouncing **"Carta"** arrow invites the customer to scroll down (tapping it scrolls smoothly to the menu).
 - Sections (starters, ramen, stir-fries, desserts, drinks…) with a centred title and its **Japanese title** underneath (e.g. *Ramen* / ラーメン).
 - Each section can be collapsed (−) and expanded (+) with a smooth animation.
-- Each dish shows name, optional description and price, joined by a thin line; spicy dishes show **one to three chilli peppers** 🌶️ and new ones a small blue **NUEVO** badge.
+- Each dish shows name, optional description and price, joined by a thin line; spicy dishes show **one to three chilli peppers** 🌶️ and new ones a small blue **¡NUEVO!** badge.
+- Each dish shows the symbols of its **allergens** underneath, and a legend with the 14 symbols closes the menu.
+- A small **"Alérgenos"** button appears at the top right on reaching the menu: customers pick their allergies and only the dishes without them are shown (the button shows how many are selected).
 - Empty sections — and an empty menu — show *"Work In Progress..."*.
 - The logo hides while scrolling down and comes back, smaller and without its lettering, when scrolling up.
 - Footer with address, a tap-to-call phone number, WhatsApp (its own number) and Instagram icons, and a copyright notice.
@@ -42,7 +44,8 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 - Create, rename and delete sections (with an optional Japanese title); deleting asks for confirmation and removes the section's dishes.
 - Create, edit and delete dishes: name, optional description, price and spiciness level (0–3).
 - Activate or deactivate each dish with a sliding switch: inactive dishes disappear from the public menu, and so does a section whose dishes are all inactive.
-- Mark or unmark each dish as new with its outlined "NUEVO" button.
+- Mark or unmark each dish as new with the outlined "NUEVO" button of its edit form.
+- Add or remove each dish's allergens from the "+ Añadir alérgenos" drop-down list of its edit form.
 - Reorder sections, and the dishes within each section, by **drag and drop** (mouse, touch or keyboard).
 - Section titles are unique across the menu and dish names unique within a section (case-insensitive); duplicates are rejected with a clear error and nothing changes.
 
@@ -111,8 +114,8 @@ flowchart LR
 | `PUT` | `/api/section/:id` | admin | Rename a section `{ title, titleJa? }` |
 | `DELETE` | `/api/section/:id` | admin | Delete a section and all its dishes |
 | `PUT` | `/api/section/order` | admin | Reorder sections `{ sectionIds: [...] }` (must list every section) |
-| `POST` | `/api/dish` | admin | Create a dish `{ sectionId, name, description?, price, spiciness?, active?, isNew? }` (by default active and not new) |
-| `PUT` | `/api/dish/:id` | admin | Update a dish `{ name, description?, price, spiciness?, active?, isNew? }` (`active` and `isNew` are kept when omitted) |
+| `POST` | `/api/dish` | admin | Create a dish `{ sectionId, name, description?, price, spiciness?, active?, isNew?, allergens? }` (by default active, not new and without allergens) |
+| `PUT` | `/api/dish/:id` | admin | Update a dish `{ name, description?, price, spiciness?, active?, isNew?, allergens? }` (`active`, `isNew` and `allergens` are kept when omitted) |
 | `PUT` | `/api/dish/order` | admin | Reorder the dishes of a section `{ sectionId, dishIds: [...] }` (must list every dish of that section) |
 | `DELETE` | `/api/dish/:id` | admin | Delete a dish |
 
@@ -159,6 +162,7 @@ classDiagram
         spiciness: number  «0–3»
         active: boolean
         isNew: boolean
+        allergens: Allergen[]
     }
     Menu "1" *-- "0..*" Section : ordered
     Section "1" *-- "0..*" Dish : ordered, cascade delete
@@ -183,6 +187,7 @@ Created by the SQL files in [`migrations/`](migrations), applied in order:
 | | `"order"` | `INT`, position within its section (migration 0005) |
 | | `active` | `INTEGER 0/1`, 1 by default (migration 0006) |
 | | `is_new` | `INTEGER 0/1`, 0 by default (migration 0007) |
+| | `allergens` | `TEXT`, comma-separated allergen keys, empty by default (migration 0008) |
 
 Uniqueness is enforced by the database itself, so two simultaneous requests can never create duplicates; the Worker maps the constraint error to a `409`.
 
@@ -215,12 +220,20 @@ flowchart TD
     MenuPage --> Footer
     MenuPage --> Logo
     MenuPage -.-> useShowOnScrollUp["hooks/useShowOnScrollUp"]
+    MenuPage --> AllergenFilter
+    AllergenFilter --> AllergenOptions
+    AllergenPicker --> AllergenOptions
+    AllergenFilter -.-> useReached["hooks/useReached"]
+    MenuPage --> AllergenLegend
+    MenuSection --> AllergenList
     MenuSection --> NewBadge
     MenuSection --> SpicyIcon
     AdminPage --> AdminSection
     AdminPage --> SectionForm
     AdminSection --> ActiveSwitch
-    AdminSection --> NewToggle
+    AdminSection --> AllergenList
+    DishForm --> AllergenPicker
+    DishForm --> NewToggle
     AdminSection --> DishForm
     AdminSection --> SectionForm
     AdminSection --> ConfirmDialog
@@ -234,8 +247,8 @@ flowchart TD
 | Area | Files | Notes |
 |---|---|---|
 | Routing | [`App.tsx`](src/App.tsx), [`routes.ts`](src/routes.ts) | No router library: `/admin…` renders the admin panel, anything else the menu. |
-| Public menu | [`pages/MenuPage.tsx`](src/pages/MenuPage.tsx), [`components/`](src/components) | `Hero` (opening screen), `MenuSection` (collapsible section), `NewBadge`, `SpicyIcon`, `Footer`, `Logo` (full or compact variant). |
-| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section whose dishes form their own sortable list), `ActiveSwitch`, `NewToggle`, `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering (sections and dishes) is optimistic and rolls back on error. Drag sensors are shared via `hooks/useSortableSensors.ts`. |
+| Public menu | [`pages/MenuPage.tsx`](src/pages/MenuPage.tsx), [`components/`](src/components) | `Hero` (opening screen), `MenuSection` (collapsible section), `NewBadge`, `SpicyIcon`, `AllergenList`, `AllergenLegend` and `AllergenFilter` (symbols drawn in `AllergenIcon`), `Footer`, `Logo` (full or compact variant). |
+| Admin panel | [`pages/AdminPage.tsx`](src/pages/AdminPage.tsx), [`components/admin/`](src/components/admin) | `AdminSection` (one draggable section whose dishes form their own sortable list), `ActiveSwitch`, `NewToggle`, `AllergenPicker`, `SectionForm`, `DishForm`, `ConfirmDialog`. Reloads the menu after every change; reordering (sections and dishes) is optimistic and rolls back on error. Drag sensors are shared via `hooks/useSortableSensors.ts`. |
 | Data access | [`api.ts`](src/api.ts) | Typed `fetch` wrapper for every endpoint; turns error responses into `ApiRequestError` with the server's message. |
 | Behaviour | [`hooks/useShowOnScrollUp.ts`](src/hooks/useShowOnScrollUp.ts) | Reports scroll direction and whether the page is at the top, to hide, show or shrink the logo header. |
 | Configuration | [`config.ts`](src/config.ts), [`format.ts`](src/format.ts) | Restaurant address, phone, WhatsApp and Instagram, copyright holder; price (`es-ES`, EUR) and spiciness label formatting. |
@@ -276,9 +289,9 @@ All tests run with **Vitest**, split into three projects (see [`vitest.config.ts
 
 | Suite | Count | Runs in | What it covers |
 |---|---|---|---|
-| **worker** — [`test/worker/`](test/worker) | 94 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
-| **client** — [`test/client/`](test/client) | 35 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete/activate dishes, validation and server errors). |
-| **e2e** — [`test/e2e/`](test/e2e) | 23 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC3** (public menu) and **PIA1–PIA13** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
+| **worker** — [`test/worker/`](test/worker) | 101 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, allergens, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
+| **client** — [`test/client/`](test/client) | 44 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete/activate dishes, validation and server errors). |
+| **e2e** — [`test/e2e/`](test/e2e) | 26 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC5** (public menu) and **PIA1–PIA14** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
 
 The **worker** and **client** suites clean the database or stub the network before each test. The **e2e** suite starts its own dev server on port 5317 with a separate local database (`.wrangler/e2e-state`), applies the migrations, and seeds and resets data through the API, so it never touches your development data.
 

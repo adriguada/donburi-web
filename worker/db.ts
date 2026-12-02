@@ -1,4 +1,13 @@
-import type { Dish, DishInput, Menu, NewDishInput, Section, SectionInput } from "../shared/types";
+import {
+  ALLERGENS,
+  type Allergen,
+  type Dish,
+  type DishInput,
+  type Menu,
+  type NewDishInput,
+  type Section,
+  type SectionInput,
+} from "../shared/types";
 import { toCents } from "./validation";
 
 interface SectionRow {
@@ -22,12 +31,19 @@ interface DishRow {
   spiciness: number;
   active: number;
   is_new: number;
+  /** Comma-separated allergen keys; empty when there are none. */
+  allergens: string;
 }
 
 /** Result of a write: the stored entity, or why it could not be written. */
 export type WriteResult<T> = { ok: true; value: T } | { ok: false; reason: "not_found" | "conflict" };
 
-const DISH_COLUMNS = "id, section_id, name, description, price_cents, spiciness, active, is_new";
+const DISH_COLUMNS = "id, section_id, name, description, price_cents, spiciness, active, is_new, allergens";
+
+function parseAllergens(stored: string): Allergen[] {
+  const keys = stored.split(",");
+  return ALLERGENS.filter((allergen) => keys.includes(allergen));
+}
 
 function toDish(row: DishRow): Dish {
   return {
@@ -39,6 +55,7 @@ function toDish(row: DishRow): Dish {
     spiciness: row.spiciness,
     active: row.active === 1,
     isNew: row.is_new === 1,
+    allergens: parseAllergens(row.allergens),
   };
 }
 
@@ -181,8 +198,8 @@ export async function createDish(db: D1Database, input: NewDishInput): Promise<W
   try {
     const row = await db
       .prepare(
-        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness, active, is_new, "order")
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX("order"), 0) + 1 FROM dishes WHERE section_id = ?))
+        `INSERT INTO dishes (section_id, name, description, price_cents, spiciness, active, is_new, allergens, "order")
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX("order"), 0) + 1 FROM dishes WHERE section_id = ?))
          RETURNING ${DISH_COLUMNS}`,
       )
       .bind(
@@ -193,6 +210,7 @@ export async function createDish(db: D1Database, input: NewDishInput): Promise<W
         input.spiciness ?? 0,
         input.active === false ? 0 : 1,
         input.isNew ? 1 : 0,
+        (input.allergens ?? []).join(","),
         input.sectionId,
       )
       .first<DishRow>();
@@ -208,7 +226,8 @@ export async function updateDish(db: D1Database, id: number, input: DishInput): 
     const row = await db
       .prepare(
         `UPDATE dishes SET name = ?, description = ?, price_cents = ?, spiciness = ?,
-           active = COALESCE(?, active), is_new = COALESCE(?, is_new)
+           active = COALESCE(?, active), is_new = COALESCE(?, is_new),
+           allergens = COALESCE(?, allergens)
          WHERE id = ? RETURNING ${DISH_COLUMNS}`,
       )
       .bind(
@@ -218,6 +237,7 @@ export async function updateDish(db: D1Database, id: number, input: DishInput): 
         input.spiciness ?? 0,
         input.active === undefined ? null : Number(input.active),
         input.isNew === undefined ? null : Number(input.isNew),
+        input.allergens?.join(",") ?? null,
         id,
       )
       .first<DishRow>();

@@ -1,4 +1,4 @@
-// Selenium integration tests for the public menu: PIC1–PIC3 in requirements.md.
+// Selenium integration tests for the public menu: PIC1–PIC5 in requirements.md.
 import { By, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { restaurant } from "../../src/config";
@@ -48,6 +48,59 @@ describe("Carta pública (PIC)", () => {
       { title: "Postres", dishes: [], emptyMessage: "Work In Progress..." },
     ]);
     expect(await driver.findElements(By.css("[data-testid=menu-empty]"))).toHaveLength(0);
+  });
+
+  it("PIC4: al final de la carta se ve la leyenda con los 14 alérgenos", async () => {
+    await seedSection("Ramen", [{ name: "Miso", price: 12 }]);
+    await openMenu(driver);
+    const legend = await waitFor(driver, "[data-testid=allergen-legend]");
+    const items = await legend.findElements(By.css("li"));
+    expect(items).toHaveLength(14);
+    for (const item of items) {
+      expect(await (await item.findElement(By.css("svg"))).isDisplayed()).toBe(true);
+      expect(await item.getText()).not.toBe("");
+    }
+    const section = await (await waitFor(driver, "[data-testid=menu-section]")).getRect();
+    expect((await legend.getRect()).y).toBeGreaterThanOrEqual(section.y + section.height);
+  });
+
+  it("PIC5: el cliente indica sus alergias y la carta solo muestra los platos que no las contienen", async () => {
+    await seedSection("Ramen", [
+      { name: "Shoyu", allergens: ["gluten", "soy"] },
+      { name: "Miso", allergens: ["soy", "sesame"] },
+      { name: "Vegano" },
+    ]);
+    await seedSection("Entrantes", [{ name: "Edamame", allergens: ["soy"] }]);
+    const buttons = () => driver.findElements(By.css("[data-testid=allergen-filter-button]"));
+    const shown = async () =>
+      (await readMenu(driver)).map(({ title, dishes }) => [title, ...dishes.map(({ name }) => name)]);
+
+    await openMenu(driver);
+    expect(await buttons()).toHaveLength(0); // not on the opening screen
+    await driver.executeScript("document.getElementById('carta').scrollIntoView()");
+    const button = await waitFor(driver, "[data-testid=allergen-filter-button]");
+    expect(await button.getText()).toBe("Alérgenos");
+    const rect = await button.getRect();
+    const viewport = await driver.executeScript<number>("return document.documentElement.clientWidth");
+    expect(rect.x + rect.width).toBeGreaterThan(viewport - 30); // top right of the screen
+    expect(await driver.executeScript<number>("return arguments[0].getBoundingClientRect().top", button)).toBeLessThan(40);
+
+    await button.click();
+    const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
+    expect(await panel.getText()).toContain("Indique si tiene alguna alergia:");
+    expect(await panel.findElements(By.css("li svg"))).toHaveLength(14);
+
+    const press = async (allergen: string) =>
+      (await panel.findElement(By.css(`[data-testid=allergen-${allergen}]`))).click();
+    await press("gluten");
+    expect(await shown()).toEqual([["Ramen", "Miso", "Vegano"], ["Entrantes", "Edamame"]]);
+    await press("soy");
+    expect(await button.getText()).toBe("Alérgenos (2)");
+    expect(await shown()).toEqual([["Ramen", "Vegano"]]); // a section left without dishes is hidden
+    await press("soy");
+    await press("gluten");
+    expect(await button.getText()).toBe("Alérgenos");
+    expect(await shown()).toEqual([["Ramen", "Shoyu", "Miso", "Vegano"], ["Entrantes", "Edamame"]]);
   });
 
   it("PIC3: el enlace de Instagram lleva al perfil del restaurante", async () => {

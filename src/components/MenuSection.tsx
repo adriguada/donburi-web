@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { Section } from "../../shared/types";
 import { formatPrice } from "../format";
+import { AllergenList } from "./AllergenList";
 import { MinusIcon, PlusIcon } from "./icons";
 import { NewBadge } from "./NewBadge";
 import { SpicyIcon } from "./SpicyIcon";
@@ -75,6 +76,7 @@ export function MenuSection({ section }: { section: Section }) {
                       {dish.description}
                     </p>
                   )}
+                  <AllergenList allergens={dish.allergens} />
                 </li>
               ))}
             </ul>

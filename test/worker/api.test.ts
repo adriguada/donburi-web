@@ -166,6 +166,7 @@ describe("dishes", () => {
       spiciness: 2,
       active: true,
       isNew: false,
+      allergens: [],
     });
   });
 
@@ -247,6 +248,7 @@ describe("dishes", () => {
       spiciness: 2,
       active: true,
       isNew: false,
+      allergens: [],
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -258,6 +260,7 @@ describe("dishes", () => {
       spiciness: 2,
       active: true,
       isNew: false,
+      allergens: [],
     });
   });
 
@@ -511,6 +514,37 @@ describe("new dishes (CL1.2.9, AD1.1.2.2.6)", () => {
   it.each(["yes", 1, null])("rejects isNew = %j", async (isNew) => {
     const section = await createSection("Ramen");
     const response = await call("POST", "/api/dish", { ...dish, sectionId: section.id, isNew });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("allergens (CL1.2.10, AD1.1.2.2.7)", () => {
+  const dish = { name: "Miso", price: 12, spiciness: 1 };
+
+  it("adds and removes a dish's allergens, and the public menu shows them in the legend's order", async () => {
+    const section = await createSection("Ramen");
+    const miso = await createDish(section.id, "Miso");
+    const allergens = async () => (await getMenu()).sections[0].dishes[0].allergens;
+    expect(await allergens()).toEqual([]);
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, allergens: ["sesame", "gluten"] });
+    expect(await allergens()).toEqual(["gluten", "sesame"]);
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, allergens: [] });
+    expect(await allergens()).toEqual([]);
+  });
+
+  it("keeps the allergens when they are omitted, and leaves the other marks unchanged", async () => {
+    const section = await createSection("Ramen");
+    const created = await call("POST", "/api/dish", { ...dish, sectionId: section.id, isNew: true, allergens: ["soy"] });
+    const { id } = (await created.json()) as { id: number };
+    const edited = await call("PUT", `/api/dish/${id}`, { ...dish, price: 13 });
+    expect(await edited.json()).toMatchObject({ price: 13, isNew: true, allergens: ["soy"] });
+    const changed = await call("PUT", `/api/dish/${id}`, { ...dish, allergens: ["milk"] });
+    expect(await changed.json()).toMatchObject({ isNew: true, active: true, allergens: ["milk"] });
+  });
+
+  it.each(["gluten", null, ["plutonium"], [1], ["soy", "soy"]])("rejects allergens = %j", async (allergens) => {
+    const section = await createSection("Ramen");
+    const response = await call("POST", "/api/dish", { ...dish, sectionId: section.id, allergens });
     expect(response.status).toBe(400);
   });
 });

@@ -13,8 +13,8 @@ const ramenMenu: Menu = {
       title: "Ramen",
       titleJa: "ラーメン",
       dishes: [
-        { id: 10, sectionId: 1, name: "Shoyu", description: "Clásico", price: 12, spiciness: 0, active: true, isNew: false },
-        { id: 11, sectionId: 1, name: "Miso", description: null, price: 12.5, spiciness: 1, active: true, isNew: false },
+        { id: 10, sectionId: 1, name: "Shoyu", description: "Clásico", price: 12, spiciness: 0, active: true, isNew: false, allergens: [] },
+        { id: 11, sectionId: 1, name: "Miso", description: null, price: 12.5, spiciness: 1, active: true, isNew: false, allergens: [] },
       ],
     },
   ],
@@ -139,7 +139,7 @@ describe("AdminPage", () => {
       "GET /api/section": menuSequence(ramenMenu),
       "POST /api/dish": () => ({
         status: 201,
-        body: { id: 12, sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3, active: true, isNew: false },
+        body: { id: 12, sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3, active: true, isNew: false, allergens: [] },
       }),
     });
     render(<AdminPage />);
@@ -197,7 +197,7 @@ describe("AdminPage", () => {
 
     expect(await within(form).findByRole("alert")).toHaveTextContent("Ya existe un plato con ese nombre en esta sección.");
     expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([
-      { name: "Shoyu", description: null, price: 12.5, spiciness: 1 },
+      { name: "Shoyu", description: null, price: 12.5, spiciness: 1, isNew: false, allergens: [] },
     ]);
   });
 
@@ -243,28 +243,101 @@ describe("AdminPage", () => {
     ]);
   });
 
-  it("marks and unmarks a dish as new with its button, without touching its state (AD1.1.2.2.6)", async () => {
+  it("marks a dish as new in its edit form, and saves it with the form (AD1.1.2.2.6)", async () => {
     const user = userEvent.setup();
     const [shoyu, miso] = ramenMenu.sections[0].dishes;
-    const misoNew: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [shoyu, { ...miso, isNew: true }] }] };
+    const misoNew: Menu = { sections: [{ ...ramenMenu.sections[0], dishes: [shoyu, { ...miso, price: 13, isNew: true }] }] };
     const fetchMock = mockFetch({
       "GET /api/section": menuSequence(ramenMenu, misoNew, ramenMenu),
       "PUT /api/dish/11": () => ({ status: 200, body: miso }),
     });
     render(<AdminPage />);
+    const edit = async () =>
+      user.click(within((await screen.findAllByTestId("admin-dish"))[1]).getByRole("button", { name: "Editar plato" }));
     await screen.findAllByTestId("admin-dish");
+    expect(screen.queryByTestId("toggle-new")).not.toBeInTheDocument(); // only in the edit form
+
+    await edit();
     const button = () => screen.getByRole("button", { name: "Marcar el plato Miso como nuevo" });
     expect(button()).toHaveTextContent("NUEVO");
     expect(button()).toHaveAttribute("aria-pressed", "false");
     await user.click(button());
-    await waitFor(() => expect(button()).toHaveAttribute("aria-pressed", "true"));
+    expect(button()).toHaveAttribute("aria-pressed", "true");
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]); // nothing is saved yet
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await screen.findByText(/13,00/); // reloaded
+
+    await edit();
+    expect(button()).toHaveAttribute("aria-pressed", "true");
     await user.click(button());
-    await waitFor(() => expect(button()).toHaveAttribute("aria-pressed", "false"));
-    const data = { name: "Miso", description: null, price: 12.5, spiciness: 1 };
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    const data = { name: "Miso", description: null, spiciness: 1, allergens: [] };
+    await waitFor(() =>
+      expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([
+        { ...data, price: 12.5, isNew: true },
+        { ...data, price: 13, isNew: false },
+      ]),
+    );
+  });
+
+  it("adds and removes allergens in the edit form and shows them under the dish once saved (AD1.1.2.2.7)", async () => {
+    const user = userEvent.setup();
+    const [shoyu, miso] = ramenMenu.sections[0].dishes;
+    const saved: Menu = {
+      sections: [{ ...ramenMenu.sections[0], dishes: [shoyu, { ...miso, allergens: ["gluten"] }] }],
+    };
+    const fetchMock = mockFetch({
+      "GET /api/section": menuSequence(ramenMenu, saved),
+      "PUT /api/dish/11": () => ({ status: 200, body: miso }),
+    });
+    render(<AdminPage />);
+    const row = (await screen.findAllByTestId("admin-dish"))[1];
+    expect(screen.queryByTestId("add-allergens")).not.toBeInTheDocument(); // only in the edit form
+    await user.click(within(row).getByRole("button", { name: "Editar plato" }));
+
+    const form = screen.getByTestId("edit-dish-form");
+    const options = within(form).getByTestId("allergen-options");
+    expect(options).not.toBeVisible();
+    const open = within(form).getByRole("button", { name: "Añadir alérgenos al plato Miso" });
+    expect(open).toHaveTextContent(/^\+ Añadir alérgenos$/);
+    await user.click(open);
+    expect(open).toHaveAttribute("aria-expanded", "true");
+    expect(within(options).getAllByRole("button")).toHaveLength(14);
+    expect(options.querySelectorAll("svg")).toHaveLength(14);
+
+    const option = (name: string) => within(options).getByRole("button", { name });
+    const shown = (element: Element) =>
+      [...element.querySelectorAll("[data-testid=dish-allergens] svg")].map((icon) => icon.getAttribute("aria-label"));
+    await user.click(option("Soja"));
+    expect(option("Soja")).toHaveAttribute("aria-pressed", "true");
+    await user.click(option("Gluten"));
+    expect(shown(form)).toEqual(["Gluten", "Soja"]);
+    await user.click(option("Soja"));
+    expect(shown(form)).toEqual(["Gluten"]);
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]); // nothing is saved yet
+
+    await user.click(within(form).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(shown(screen.getAllByTestId("admin-dish")[1])).toEqual(["Gluten"]));
     expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([
-      { ...data, isNew: true },
-      { ...data, isNew: false },
+      { name: "Miso", description: null, price: 12.5, spiciness: 1, isNew: false, allergens: ["gluten"] },
     ]);
+  });
+
+  it("discards the mark and the allergens when the edit is cancelled (AD1.1.2.2.6, AD1.1.2.2.7)", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockFetch({ "GET /api/section": menuSequence(ramenMenu) });
+    render(<AdminPage />);
+    const edit = async () =>
+      user.click(within((await screen.findAllByTestId("admin-dish"))[1]).getByRole("button", { name: "Editar plato" }));
+    await edit();
+    await user.click(screen.getByTestId("toggle-new"));
+    await user.click(screen.getByTestId("add-allergens"));
+    await user.click(screen.getByTestId("allergen-soy"));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await edit();
+    expect(screen.getByTestId("toggle-new")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("dish-allergens")).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]);
   });
 
   it("shows the error and keeps the state when the switch cannot be saved", async () => {

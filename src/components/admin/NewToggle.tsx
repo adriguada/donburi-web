@@ -1,29 +1,20 @@
-import { useState } from "react";
-import type { Dish } from "../../../shared/types";
-
 interface Props {
-  dish: Dish;
-  /** Saves the new mark. Must not throw. */
-  onToggle: (isNew: boolean) => Promise<void>;
+  dishName: string;
+  isNew: boolean;
+  onChange: (isNew: boolean) => void;
 }
 
 /** Outlined "NUEVO" button that marks a dish as new: blue when marked, greyish when not (AD1.1.2.2.6). */
-export function NewToggle({ dish, onToggle }: Props) {
-  const [busy, setBusy] = useState(false);
+export function NewToggle({ dishName, isNew, onChange }: Props) {
   return (
     <button
       type="button"
       className="new-toggle"
-      aria-pressed={dish.isNew}
-      aria-label={`Marcar el plato ${dish.name} como nuevo`}
-      title={dish.isNew ? "Marcado como nuevo" : "Marcar como nuevo"}
-      disabled={busy}
+      aria-pressed={isNew}
+      aria-label={`Marcar el plato ${dishName} como nuevo`}
+      title={isNew ? "Marcado como nuevo" : "Marcar como nuevo"}
       data-testid="toggle-new"
-      onClick={async () => {
-        setBusy(true);
-        await onToggle(!dish.isNew);
-        setBusy(false);
-      }}
+      onClick={() => onChange(!isNew)}
     >
       NUEVO
     </button>

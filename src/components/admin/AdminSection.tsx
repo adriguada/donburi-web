@@ -8,11 +8,11 @@ import { api, errorMessage } from "../../api";
 import { formatPrice } from "../../format";
 import { GripIcon, PencilIcon, TrashIcon } from "../icons";
 import { useSortableSensors } from "../../hooks/useSortableSensors";
+import { AllergenList } from "../AllergenList";
 import { SpicyIcon } from "../SpicyIcon";
 import { ActiveSwitch } from "./ActiveSwitch";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DishForm } from "./DishForm";
-import { NewToggle } from "./NewToggle";
 import { SectionForm } from "./SectionForm";
 
 interface Props {
@@ -82,15 +82,15 @@ export function AdminSection({ section, onChanged, onReorderDishes }: Props) {
     }
   }
 
-  /** Changes only the given flag; the other one is left as stored. */
-  const setFlag = (dish: Dish, flag: { active: boolean } | { isNew: boolean }) =>
+  /** Changes only the state; the "new" mark and the allergens are left as stored. */
+  const setActive = (dish: Dish, active: boolean) =>
     run(() =>
       api.updateDish(dish.id, {
         name: dish.name,
         description: dish.description,
         price: dish.price,
         spiciness: dish.spiciness,
-        ...flag,
+        active,
       }),
     );
 
@@ -213,9 +213,10 @@ export function AdminSection({ section, onChanged, onReorderDishes }: Props) {
                       <span className="dish-price">{formatPrice(dish.price)}</span>
                       {!dish.active && <span className="inactive-label">Desactivado</span>}
                       {dish.description && <p className="dish-description">{dish.description}</p>}
+                      <AllergenList allergens={dish.allergens} />
                     </div>
-                    <div className="actions dish-actions">
-                      <ActiveSwitch dish={dish} onToggle={(active) => setFlag(dish, { active })} />
+                    <div className="actions">
+                      <ActiveSwitch dish={dish} onToggle={(active) => setActive(dish, active)} />
                       <button
                         type="button"
                         className="icon-button"
@@ -236,7 +237,6 @@ export function AdminSection({ section, onChanged, onReorderDishes }: Props) {
                       >
                         <TrashIcon />
                       </button>
-                      <NewToggle dish={dish} onToggle={(isNew) => setFlag(dish, { isNew })} />
                     </div>
                   </SortableDish>
                 ),

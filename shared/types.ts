@@ -1,5 +1,25 @@
 // Types shared between the Worker API (worker/) and the React client (src/).
 
+/** The 14 allergens that must be declared in the EU, in display order. */
+export const ALLERGENS = [
+  "gluten",
+  "crustaceans",
+  "eggs",
+  "fish",
+  "peanuts",
+  "soy",
+  "milk",
+  "nuts",
+  "celery",
+  "mustard",
+  "sesame",
+  "sulphites",
+  "molluscs",
+  "lupins",
+] as const;
+
+export type Allergen = (typeof ALLERGENS)[number];
+
 export interface Dish {
   id: number;
   sectionId: number;
@@ -13,6 +33,8 @@ export interface Dish {
   active: boolean;
   /** Shows the "NUEVO" badge next to the name (CL1.2.9). */
   isNew: boolean;
+  /** Symbols shown under the dish (CL1.2.10), in ALLERGENS order. */
+  allergens: Allergen[];
 }
 
 export const MAX_SPICINESS = 3;
@@ -56,6 +78,8 @@ export interface DishInput {
   active?: boolean;
   /** When omitted: a new dish is not marked, and an update leaves the mark unchanged. */
   isNew?: boolean;
+  /** When omitted: a new dish has none, and an update leaves them unchanged. */
+  allergens?: Allergen[];
 }
 
 export interface NewDishInput extends DishInput {

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { Builder, By, until, type WebDriver, type WebElement } from "selenium-webdriver";
 import * as chrome from "selenium-webdriver/chrome.js";
 import { inject } from "vitest";
-import type { Menu } from "../../shared/types";
+import type { Allergen, Menu } from "../../shared/types";
 
 export const baseUrl = inject("baseUrl");
 const TIMEOUT = 10_000;
@@ -51,6 +51,7 @@ export interface SeedDish {
   price?: number;
   spiciness?: number;
   active?: boolean;
+  allergens?: Allergen[];
 }
 
 export async function seedSection(title: string, dishes: SeedDish[] = [], titleJa?: string): Promise<number> {
@@ -63,6 +64,7 @@ export async function seedSection(title: string, dishes: SeedDish[] = [], titleJ
       price: dish.price ?? 10,
       spiciness: dish.spiciness ?? 0,
       active: dish.active ?? true,
+      allergens: dish.allergens ?? [],
     });
   }
   return section.id;
