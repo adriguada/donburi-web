@@ -2,7 +2,7 @@
 import { By, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { restaurant } from "../../src/config";
-import { createDriver, openMenu, readMenu, resetMenu, seedSection, waitFor, waitUntil } from "./helpers";
+import { baseUrl, createDriver, openMenu, readMenu, resetMenu, seedSection, waitFor, waitUntil } from "./helpers";
 
 describe("Carta pública (PIC)", () => {
   let driver: WebDriver;
@@ -232,5 +232,21 @@ describe("Carta pública (PIC)", () => {
       expect(new TextDecoder().decode(bytes)).toContain("Todos los derechos reservados");
     }
     expect(await (await waitFor(driver, "[data-testid=copyright]")).getText()).toContain("Donburi Ramen Bar");
+  });
+
+  it("CL1.8: al compartir el enlace, la previsualización muestra el pulpo de la portada", async () => {
+    const html = await (await fetch(`${baseUrl}/`)).text(); // as crawlers see it, without running the app
+    const tag = (property: string) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
+    expect(tag("og:title")).toBe("Donburi Ramen Bar · Carta");
+    expect(tag("og:description")).toBeTruthy();
+    expect(tag("og:url")).toBe("https://donburi-ramen-bar.com/");
+    const image = new URL(tag("og:image")!);
+    expect(image.origin).toBe("https://donburi-ramen-bar.com");
+
+    const response = await fetch(`${baseUrl}${image.pathname}`);
+    expect(response.headers.get("content-type")).toBe("image/jpeg");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(bytes.length).toBeLessThan(300_000);
+    expect(new TextDecoder().decode(bytes)).toContain("Todos los derechos reservados");
   });
 });

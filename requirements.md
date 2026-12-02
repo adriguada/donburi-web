@@ -70,6 +70,7 @@ CL1. El sistema mostrará la carta/menú del restaurante
         CL1.7.4. El sistema no mostrará una sección si todos sus platos contienen alguna de las alergias seleccionadas
         CL1.7.5. El sistema mostrará el mensaje "No hay platos sin los alérgenos indicados." si no queda ningún plato que mostrar
         CL1.7.6. El botón mostrará entre paréntesis el número de alergias seleccionadas (p. ej. "Alérgenos (2)"), o ninguno si no hay
+    CL1.8. Al compartir el enlace de la web (p. ej. por WhatsApp), la previsualización mostrará el nombre del restaurante y la ilustración de la portada
 AD1. El sistema permitirá al administrador modificar la web de la carta
     AD1.1. El sistema permitirá al administrador gestionar las secciones de la carta
         AD1.1.1. El sistema permitirá al administrador añadir una nueva sección
@@ -155,6 +156,7 @@ Al abrir la carta, aparecerán el header y la ilustración, dividida en dos part
 ## Protección de la propiedad intelectual
 La ilustración del pulpo y los logotipos del restaurante están protegidos por derechos de autor.
 - Las dos partes de la ilustración (el pulpo con el cuenco y las letras japonesas) se publicarán como imágenes WebP a la resolución necesaria para la pantalla, no en formato vectorial, para que la copia descargable no sirva para imprimirla a gran tamaño. El original vectorial no se publicará en la web ni en el repositorio.
+- La imagen de la previsualización al compartir el enlace (CL1.8) será un JPG de 1200×630 píxeles con el pulpo y las letras japonesas sobre fondo pergamino, con los mismos metadatos de copyright y la misma cabecera que el resto de imágenes.
 - Las imágenes publicadas llevarán incrustados metadatos de copyright (XMP: titular, derechos reservados y condiciones de uso).
 - La web indicará a los buscadores que no indexen el pulpo ni los logotipos: etiqueta `noimageindex` en la página y cabecera `X-Robots-Tag: noindex, noimageindex` en los archivos de imagen.
 - El aviso de copyright del pie de página se describe en CL1.3.5.

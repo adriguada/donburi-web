@@ -36,6 +36,7 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 - A small **"Alérgenos"** button appears at the top right on reaching the menu: customers pick their allergies and only the dishes without them are shown (the button shows how many are selected).
 - Empty sections — and an empty menu — show *"Work In Progress..."*.
 - The logo hides while scrolling down and comes back, smaller and without its lettering, when scrolling up.
+- Sharing the link (e.g. on WhatsApp) shows a preview with the octopus illustration.
 - Footer with address, a tap-to-call phone number, WhatsApp (its own number) and Instagram icons, and a copyright notice.
 - Warm, light design: the menu is read on a parchment panel with rounded top corners, decorated with sparse fine-line cherry blossoms in pastel red, with a large, soft *seigaiha* (wave) pattern on the opening screen and around the panel on wide screens; bold dish names and prices, dark heavier descriptions and generous spacing between sections for readability; espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
 
@@ -278,7 +279,7 @@ Everything runs on Cloudflare's network; there are no servers, containers or VMs
 - **The Worker runs first only where it must.** Static files are served straight from the edge cache; only `/api/*` and `/admin*` execute Worker code.
 - **D1 as the single source of truth**, with no images stored: only text and numbers, as required by the specification.
 - **Defence in depth.** Cloudflare Access is the gatekeeper; the Worker re-verifies the token and the email and fails closed. The local-only `DEV_AUTH_BYPASS` flag lives in `.dev.vars`, which is never deployed or committed.
-- **Copyright protection of the artwork.** The opening illustration (octopus and lettering) is published as screen-resolution WebPs with an XMP copyright notice (the vector original is kept out of the site and the repo); the page carries `<meta name="robots" content="noimageindex">`, and [`public/_headers`](public/_headers) adds `X-Robots-Tag: noindex, noimageindex` to every built asset, so the illustration and logos stay out of image search. The footer shows a copyright notice (requirement CL1.3.5).
+- **Copyright protection of the artwork.** The opening illustration (octopus and lettering) is published as screen-resolution WebPs with an XMP copyright notice (the vector original is kept out of the site and the repo); the page carries `<meta name="robots" content="noimageindex">`, and [`public/_headers`](public/_headers) adds `X-Robots-Tag: noindex, noimageindex` to every built asset, so the illustration and logos stay out of image search. The link-preview image, [`public/compartir.jpg`](public/compartir.jpg) (1200×630, used by the Open Graph tags in `index.html`), carries the same notice and header. The footer shows a copyright notice (requirement CL1.3.5).
 - **Configuration as code.** `wrangler.jsonc` is the source of truth for bindings: every deploy replaces the Worker's bindings with what the file says, so change bindings there rather than in the dashboard.
 
 ---
@@ -291,7 +292,7 @@ All tests run with **Vitest**, split into three projects (see [`vitest.config.ts
 |---|---|---|---|
 | **worker** — [`test/worker/`](test/worker) | 101 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, allergens, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
 | **client** — [`test/client/`](test/client) | 44 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete/activate dishes, validation and server errors). |
-| **e2e** — [`test/e2e/`](test/e2e) | 26 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC5** (public menu) and **PIA1–PIA14** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
+| **e2e** — [`test/e2e/`](test/e2e) | 27 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC5** (public menu) and **PIA1–PIA14** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
 
 The **worker** and **client** suites clean the database or stub the network before each test. The **e2e** suite starts its own dev server on port 5317 with a separate local database (`.wrangler/e2e-state`), applies the migrations, and seeds and resets data through the API, so it never touches your development data.
 
@@ -436,7 +437,7 @@ To remove everything later: `npx wrangler delete --name donburi-web`, `npx wrang
 │   ├── assets/          Logo, frame, footer band, wave and blossom patterns (SVG), illustration in two parts (WebP)
 │   ├── api.ts           Typed API client
 │   └── config.ts        Restaurant contact details and copyright
-├── public/              Favicon and _headers (X-Robots-Tag)
+├── public/              Favicon, link-preview image (compartir.jpg) and _headers (X-Robots-Tag)
 ├── migrations/          D1 schema, applied in order
 ├── test/
 │   ├── worker/          API + auth tests (workerd)
