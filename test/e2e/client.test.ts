@@ -1,4 +1,4 @@
-// Selenium integration tests for the public menu: PIC1–PIC5 in requirements.md.
+// Selenium integration tests for the public menu: PIC1–PIC6 in requirements.md.
 import { By, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { restaurant } from "../../src/config";
@@ -50,21 +50,38 @@ describe("Carta pública (PIC)", () => {
     expect(await driver.findElements(By.css("[data-testid=menu-empty]"))).toHaveLength(0);
   });
 
-  it("PIC4: al final de la carta se ve la leyenda con los 14 alérgenos", async () => {
-    await seedSection("Ramen", [{ name: "Miso", price: 12 }]);
-    await openMenu(driver);
-    const legend = await waitFor(driver, "[data-testid=allergen-legend]");
-    const items = await legend.findElements(By.css("li"));
-    expect(items).toHaveLength(14);
-    for (const item of items) {
-      expect(await (await item.findElement(By.css("svg"))).isDisplayed()).toBe(true);
-      expect(await item.getText()).not.toBe("");
+  /** Allergen symbols visible under each dish of the menu. */
+  async function symbolsByDish() {
+    const result: Record<string, string[]> = {};
+    for (const dish of await driver.findElements(By.css("[data-testid=dish]"))) {
+      const name = await (await dish.findElement(By.css("[data-testid=dish-name]"))).getText();
+      result[name] = [];
+      for (const icon of await dish.findElements(By.css("[data-testid=dish-allergens] svg"))) {
+        expect(await icon.isDisplayed()).toBe(true);
+        result[name].push((await icon.getAttribute("data-allergen"))!);
+      }
     }
-    const section = await (await waitFor(driver, "[data-testid=menu-section]")).getRect();
-    expect((await legend.getRect()).y).toBeGreaterThanOrEqual(section.y + section.height);
+    return result;
+  }
+
+  it("PIC4: sin alérgenos marcados no se muestra ningún icono de alérgeno en los platos", async () => {
+    await seedSection("Ramen", [
+      { name: "Shoyu", allergens: ["gluten", "soy"] },
+      { name: "Vegano" },
+    ]);
+    await seedSection("Entrantes", [{ name: "Gyozas", allergens: ["gluten", "sesame"] }]);
+    await openMenu(driver);
+    expect(await symbolsByDish()).toEqual({ Shoyu: [], Vegano: [], Gyozas: [] });
+
+    // Opening the filter without picking anything does not show any either.
+    await driver.executeScript("document.getElementById('carta').scrollIntoView()");
+    await (await waitFor(driver, "[data-testid=allergen-filter-button]")).click();
+    await waitFor(driver, "[data-testid=allergen-filter-panel]");
+    expect(await driver.findElements(By.css("[data-testid=allergen-filter-panel] [aria-pressed=true]"))).toHaveLength(0);
+    expect(await symbolsByDish()).toEqual({ Shoyu: [], Vegano: [], Gyozas: [] });
   });
 
-  it("PIC5: el cliente indica sus alergias y la carta solo muestra los platos que no las contienen", async () => {
+  it("PIC5: el cliente indica sus alergias y la carta muestra sus símbolos en los platos que las contienen", async () => {
     await seedSection("Ramen", [
       { name: "Shoyu", allergens: ["gluten", "soy"] },
       { name: "Miso", allergens: ["soy", "sesame"] },
@@ -72,8 +89,7 @@ describe("Carta pública (PIC)", () => {
     ]);
     await seedSection("Entrantes", [{ name: "Edamame", allergens: ["soy"] }]);
     const buttons = () => driver.findElements(By.css("[data-testid=allergen-filter-button]"));
-    const shown = async () =>
-      (await readMenu(driver)).map(({ title, dishes }) => [title, ...dishes.map(({ name }) => name)]);
+    const none = { Shoyu: [], Miso: [], Vegano: [], Edamame: [] };
 
     await openMenu(driver);
     expect(await buttons()).toHaveLength(0); // not on the opening screen
@@ -87,20 +103,44 @@ describe("Carta pública (PIC)", () => {
 
     await button.click();
     const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
-    expect(await panel.getText()).toContain("Indique si tiene alguna alergia:");
+    expect(await panel.getText()).toContain("Indique los alérgenos que desea visualizar");
     expect(await panel.findElements(By.css("li svg"))).toHaveLength(14);
 
     const press = async (allergen: string) =>
       (await panel.findElement(By.css(`[data-testid=allergen-${allergen}]`))).click();
+    expect(await symbolsByDish()).toEqual(none);
     await press("gluten");
-    expect(await shown()).toEqual([["Ramen", "Miso", "Vegano"], ["Entrantes", "Edamame"]]);
+    expect(await symbolsByDish()).toEqual({ ...none, Shoyu: ["gluten"] });
     await press("soy");
     expect(await button.getText()).toBe("Alérgenos (2)");
-    expect(await shown()).toEqual([["Ramen", "Vegano"]]); // a section left without dishes is hidden
+    expect(await symbolsByDish()).toEqual({ Shoyu: ["gluten", "soy"], Miso: ["soy"], Vegano: [], Edamame: ["soy"] });
     await press("soy");
     await press("gluten");
     expect(await button.getText()).toBe("Alérgenos");
-    expect(await shown()).toEqual([["Ramen", "Shoyu", "Miso", "Vegano"], ["Entrantes", "Edamame"]]);
+    expect(await symbolsByDish()).toEqual(none);
+  });
+
+  it("PIC6: al marcar Gluten aparece su icono en los platos que lo contienen", async () => {
+    await seedSection("Ramen", [
+      { name: "Shoyu", allergens: ["gluten", "soy"] },
+      { name: "Miso", allergens: ["soy"] },
+      { name: "Vegano" },
+    ]);
+    await seedSection("Entrantes", [{ name: "Gyozas", allergens: ["gluten", "sesame"] }]);
+    await openMenu(driver);
+    await driver.executeScript("document.getElementById('carta').scrollIntoView()");
+    await (await waitFor(driver, "[data-testid=allergen-filter-button]")).click();
+    const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
+    const gluten = await panel.findElement(By.css("[data-testid=allergen-gluten]"));
+    expect(await gluten.getText()).toBe("Gluten");
+    await gluten.click();
+    expect(await gluten.getAttribute("aria-pressed")).toBe("true");
+
+    // Only the gluten symbol, only on the dishes with gluten; no dish is hidden.
+    expect(await symbolsByDish()).toEqual({ Shoyu: ["gluten"], Miso: [], Vegano: [], Gyozas: ["gluten"] });
+    for (const icon of await driver.findElements(By.css("[data-testid=dish-allergens] svg"))) {
+      expect(await icon.getAttribute("aria-label")).toBe("Gluten");
+    }
   });
 
   it("PIC3: el enlace de Instagram lleva al perfil del restaurante", async () => {

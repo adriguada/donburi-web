@@ -155,10 +155,41 @@ describe("AdminPage", () => {
 
     await waitFor(() =>
       expect(callsTo(fetchMock, "POST", "/api/dish")).toEqual([
-        { sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3 },
+        { sectionId: 1, name: "Tantanmen", description: "Con sésamo", price: 14.5, spiciness: 3, isNew: false, allergens: [] },
       ]),
     );
     await waitFor(() => expect(within(form).getByLabelText("Nombre")).toHaveValue(""));
+  });
+
+  it("adds a dish marked as new and with allergens, and clears the form afterwards (AD1.1.2.2.6, AD1.1.2.2.7)", async () => {
+    const user = userEvent.setup();
+    const created = { id: 12, sectionId: 1, name: "Gyozas", description: null, price: 6, spiciness: 0, active: true };
+    const fetchMock = mockFetch({
+      "GET /api/section": menuSequence(ramenMenu),
+      "POST /api/dish": () => ({ status: 201, body: { ...created, isNew: true, allergens: ["gluten", "soy"] } }),
+    });
+    render(<AdminPage />);
+    await user.click(await screen.findByText("Añadir plato", { selector: "summary" }));
+    const form = screen.getByTestId("add-dish-form");
+    const isNew = within(form).getByRole("button", { name: "Marcar el plato como nuevo" });
+    const picked = () => within(form).queryAllByRole("button", { pressed: true }).map((button) => button.textContent);
+    expect(picked()).toEqual([]);
+
+    await user.type(within(form).getByLabelText("Nombre"), "Gyozas");
+    await user.type(within(form).getByLabelText("Precio (€)"), "6");
+    await user.click(isNew);
+    await user.click(within(form).getByRole("button", { name: "Añadir alérgenos al plato" }));
+    await user.click(within(form).getByRole("button", { name: "Soja" }));
+    await user.click(within(form).getByRole("button", { name: "Gluten" }));
+    expect(picked()).toEqual(["NUEVO", "Gluten", "Soja"]);
+    expect(callsTo(fetchMock, "POST", "/api/dish")).toEqual([]); // nothing is saved yet
+    await user.click(within(form).getByRole("button", { name: "Añadir plato" }));
+
+    await waitFor(() => expect(within(form).getByLabelText("Nombre")).toHaveValue(""));
+    expect(callsTo(fetchMock, "POST", "/api/dish")).toEqual([
+      { sectionId: 1, name: "Gyozas", description: null, price: 6, spiciness: 0, isNew: true, allergens: ["gluten", "soy"] },
+    ]);
+    expect(picked()).toEqual([]);
   });
 
   it("validates the dish price before calling the API", async () => {
@@ -254,8 +285,8 @@ describe("AdminPage", () => {
     render(<AdminPage />);
     const edit = async () =>
       user.click(within((await screen.findAllByTestId("admin-dish"))[1]).getByRole("button", { name: "Editar plato" }));
-    await screen.findAllByTestId("admin-dish");
-    expect(screen.queryByTestId("toggle-new")).not.toBeInTheDocument(); // only in the edit form
+    const row = (await screen.findAllByTestId("admin-dish"))[1];
+    expect(within(row).queryByTestId("toggle-new")).not.toBeInTheDocument(); // only in the forms
 
     await edit();
     const button = () => screen.getByRole("button", { name: "Marcar el plato Miso como nuevo" });
@@ -292,7 +323,7 @@ describe("AdminPage", () => {
     });
     render(<AdminPage />);
     const row = (await screen.findAllByTestId("admin-dish"))[1];
-    expect(screen.queryByTestId("add-allergens")).not.toBeInTheDocument(); // only in the edit form
+    expect(within(row).queryByTestId("add-allergens")).not.toBeInTheDocument(); // only in the forms
     await user.click(within(row).getByRole("button", { name: "Editar plato" }));
 
     const form = screen.getByTestId("edit-dish-form");
@@ -330,12 +361,13 @@ describe("AdminPage", () => {
     const edit = async () =>
       user.click(within((await screen.findAllByTestId("admin-dish"))[1]).getByRole("button", { name: "Editar plato" }));
     await edit();
-    await user.click(screen.getByTestId("toggle-new"));
-    await user.click(screen.getByTestId("add-allergens"));
-    await user.click(screen.getByTestId("allergen-soy"));
+    const form = () => within(screen.getByTestId("edit-dish-form"));
+    await user.click(form().getByTestId("toggle-new"));
+    await user.click(form().getByTestId("add-allergens"));
+    await user.click(form().getByTestId("allergen-soy"));
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     await edit();
-    expect(screen.getByTestId("toggle-new")).toHaveAttribute("aria-pressed", "false");
+    expect(form().getByTestId("toggle-new")).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByTestId("dish-allergens")).not.toBeInTheDocument();
     expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]);
   });

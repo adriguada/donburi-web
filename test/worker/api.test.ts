@@ -521,7 +521,7 @@ describe("new dishes (CL1.2.9, AD1.1.2.2.6)", () => {
 describe("allergens (CL1.2.10, AD1.1.2.2.7)", () => {
   const dish = { name: "Miso", price: 12, spiciness: 1 };
 
-  it("adds and removes a dish's allergens, and the public menu shows them in the legend's order", async () => {
+  it("adds and removes a dish's allergens, and the public menu returns them in display order", async () => {
     const section = await createSection("Ramen");
     const miso = await createDish(section.id, "Miso");
     const allergens = async () => (await getMenu()).sections[0].dishes[0].allergens;

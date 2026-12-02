@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { Section } from "../../shared/types";
+import type { Allergen, Section } from "../../shared/types";
 import { formatPrice } from "../format";
 import { AllergenList } from "./AllergenList";
 import { MinusIcon, PlusIcon } from "./icons";
@@ -8,7 +8,13 @@ import { SpicyIcon } from "./SpicyIcon";
 
 export const WIP_MESSAGE = "Work In Progress...";
 
-export function MenuSection({ section }: { section: Section }) {
+interface Props {
+  section: Section;
+  /** Allergens picked by the customer: the only ones whose symbols are shown on the dishes (CL1.7). */
+  shownAllergens: Allergen[];
+}
+
+export function MenuSection({ section, shownAllergens }: Props) {
   const [expanded, setExpanded] = useState(true);
   const contentId = useId();
 
@@ -76,7 +82,7 @@ export function MenuSection({ section }: { section: Section }) {
                       {dish.description}
                     </p>
                   )}
-                  <AllergenList allergens={dish.allergens} />
+                  <AllergenList allergens={dish.allergens.filter((allergen) => shownAllergens.includes(allergen))} />
                 </li>
               ))}
             </ul>

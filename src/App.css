@@ -36,8 +36,8 @@
   width: 100%;
   min-height: 0;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 -2px 24px rgb(60 35 20 / 0.08);
+  border-radius: 14px;
+  box-shadow: 0 0 24px rgb(60 35 20 / 0.08);
 }
 /* Fine-line cherry blossoms (pastel red) on the plain panel, as their own
    layer under the text: sparse and thin so the menu stays easy to read. */
@@ -56,9 +56,9 @@
   border-radius: inherit;
   pointer-events: none;
 }
-/* The panel runs straight into the footer band. */
+/* Small gap between the panel and the footer band. */
 .menu-body + .footer {
-  margin-top: 0;
+  margin-top: 20px;
 }
 .menu-header {
   position: sticky;
@@ -156,7 +156,7 @@
   background: none;
   border: 0;
   cursor: pointer;
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   font-weight: 800;
   text-align: center;
 }
@@ -169,6 +169,9 @@
   flex-direction: column;
   align-items: center;
   min-width: 0;
+}
+.menu-section .section-title-ja {
+  font-size: 1.1rem;
 }
 .section-title-ja {
   font-size: 0.95rem;
@@ -243,14 +246,14 @@
   font-size: 0.92rem;
   margin-top: 2px;
 }
-/* Allergen symbols under a dish, and their legend at the end of the menu. */
+/* Allergen symbols under a dish. */
 .allergen-icon {
   display: block;
   flex: none;
   width: 30px;
   height: 30px;
 }
-/* Smaller on the menu (dishes and legend) than in the admin panel. */
+/* Smaller on the menu (dishes and filter) than in the admin panel. */
 .menu-page .allergen-icon {
   width: 25px;
   height: 25px;
@@ -262,31 +265,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.allergen-legend {
-  padding-bottom: 12px;
-}
-.allergen-legend h2 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  text-align: center;
-  margin-bottom: 14px;
-}
-.allergen-legend ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px 10px;
-}
-.allergen-legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.25;
 }
 /* "Alérgenos" button at the top right of the menu and its drop-down panel. */
 .allergen-filter {
@@ -945,7 +923,7 @@ button.active-switch[aria-checked="true"] .active-switch-thumb {
     gap: 22px;
   }
   .menu-section-toggle {
-    font-size: 1.25rem; /* 20px */
+    font-size: 1.45rem; /* ~25px */
     padding: 10px 0;
   }
   .dish-list {

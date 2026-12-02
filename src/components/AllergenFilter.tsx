@@ -12,7 +12,8 @@ interface Props {
 
 /**
  * Small "Alérgenos" button at the top right, shown once the customer scrolls
- * down to the menu. Its drop-down panel lets them pick their allergies (CL1.7).
+ * down to the menu. Its drop-down panel lets them pick their allergies, whose symbols are then
+ * shown on the dishes that contain them (CL1.7).
  */
 export function AllergenFilter({ anchorId, selected, onToggle }: Props) {
   const reached = useReached(anchorId);
@@ -51,7 +52,7 @@ export function AllergenFilter({ anchorId, selected, onToggle }: Props) {
         Alérgenos{selected.length > 0 && ` (${selected.length})`}
       </button>
       <div id={panelId} className="allergen-filter-panel" hidden={!open} data-testid="allergen-filter-panel">
-        <p>Indique si tiene alguna alergia:</p>
+        <p>Indique los alérgenos que desea visualizar</p>
         <AllergenOptions selected={selected} onToggle={onToggle} />
       </div>
     </div>

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Allergen, Menu } from "../../shared/types";
-import { toggleAllergen, withoutAllergens } from "../allergens";
+import { toggleAllergen } from "../allergens";
 import { api, errorMessage } from "../api";
 import { AllergenFilter } from "../components/AllergenFilter";
-import { AllergenLegend } from "../components/AllergenLegend";
 import { Footer } from "../components/Footer";
 import { Hero, MENU_ANCHOR } from "../components/Hero";
 import { Logo } from "../components/Logo";
@@ -29,9 +28,6 @@ export function MenuPage() {
       cancelled = true;
     };
   }, []);
-
-  const menu = state.status === "ready" ? withoutAllergens(state.menu, allergies) : null;
-  const hasDishes = menu?.sections.some((section) => section.dishes.length > 0);
 
   return (
     <div className="menu-page">
@@ -62,23 +58,14 @@ export function MenuPage() {
             </p>
           )}
           {state.status === "ready" &&
-            menu &&
             (state.menu.sections.length === 0 ? (
               <p className="wip wip-menu" data-testid="menu-empty">
                 {WIP_MESSAGE}
               </p>
             ) : (
-              <>
-                {allergies.length > 0 && !hasDishes && (
-                  <p className="status" role="status" data-testid="no-dishes">
-                    No hay platos sin los alérgenos indicados.
-                  </p>
-                )}
-                {menu.sections.map((section) => (
-                  <MenuSection key={section.id} section={section} />
-                ))}
-                <AllergenLegend />
-              </>
+              state.menu.sections.map((section) => (
+                <MenuSection key={section.id} section={section} shownAllergens={allergies} />
+              ))
             ))}
         </main>
       </div>

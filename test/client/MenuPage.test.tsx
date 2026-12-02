@@ -129,36 +129,13 @@ describe("MenuPage", () => {
     expect(within(dishes[1]).queryByText("¡NUEVO!")).not.toBeInTheDocument();
   });
 
-  it("shows each dish's allergen symbols under it (CL1.2.10)", async () => {
+  it("shows no allergen symbols on the dishes until the customer picks an allergen (CL1.2.10)", async () => {
     const [tonkotsu, tantanmen] = menu.sections[0].dishes;
     renderWithMenu({
       sections: [{ ...menu.sections[0], dishes: [{ ...tonkotsu, allergens: ["gluten", "eggs"] }, tantanmen] }],
     });
-    const dishes = await screen.findAllByTestId("dish");
-    const symbols = within(dishes[0]).getByRole("list", { name: "Alérgenos" });
-    expect(within(symbols).getAllByRole("img").map((icon) => icon.getAttribute("aria-label"))).toEqual([
-      "Gluten",
-      "Huevos",
-    ]);
-    expect(dishes[0].lastElementChild).toBe(symbols);
-    expect(within(dishes[1]).queryByTestId("dish-allergens")).not.toBeInTheDocument();
-  });
-
-  it("shows the legend with the 14 allergens after the last section (CL1.6)", async () => {
-    renderWithMenu(menu);
-    const legend = await screen.findByTestId("allergen-legend");
-    const items = within(legend).getAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(Object.values(ALLERGEN_NAMES));
-    expect(items).toHaveLength(14);
-    for (const item of items) expect(item.querySelector("svg")).not.toBeNull();
-    const sections = screen.getAllByTestId("menu-section");
-    expect(sections[sections.length - 1].nextElementSibling).toBe(legend);
-  });
-
-  it("shows no legend on an empty menu (CL1.6)", async () => {
-    renderWithMenu({ sections: [] });
-    await screen.findByTestId("menu-empty");
-    expect(screen.queryByTestId("allergen-legend")).not.toBeInTheDocument();
+    await screen.findAllByTestId("dish");
+    expect(screen.queryByTestId("dish-allergens")).not.toBeInTheDocument();
   });
 
   describe("allergen filter (CL1.7)", () => {
@@ -185,7 +162,7 @@ describe("MenuPage", () => {
       expect(panel).not.toBeVisible();
       await user.click(button);
       expect(panel).toBeVisible();
-      expect(panel).toHaveTextContent("Indique si tiene alguna alergia:");
+      expect(panel).toHaveTextContent("Indique los alérgenos que desea visualizar");
       const options = within(panel).getAllByRole("button");
       expect(options.map((option) => option.textContent)).toEqual(Object.values(ALLERGEN_NAMES));
       for (const option of options) expect(option.querySelector("svg")).not.toBeNull();
@@ -196,32 +173,37 @@ describe("MenuPage", () => {
       expect(panel).not.toBeVisible();
     });
 
-    it("shows only the dishes without the selected allergens, and all of them again when unselected", async () => {
+    it("shows the symbols of the picked allergens under the dishes that contain them, without hiding any dish", async () => {
       const user = userEvent.setup();
       renderWithMenu(filterMenu);
       await user.click(await screen.findByRole("button", { name: "Alérgenos" }));
+      const button = screen.getByTestId("allergen-filter-button");
       const option = (name: string) => within(screen.getByTestId("allergen-filter-panel")).getByRole("button", { name });
-      expect(dishes()).toEqual(["Tonkotsu", "Tantanmen"]);
+      const shown = () => {
+        expect(dishes()).toEqual(["Tonkotsu", "Tantanmen"]);
+        expect(screen.getAllByTestId("menu-section")).toHaveLength(2);
+        return screen.getAllByTestId("dish").map((dish) =>
+          [...dish.querySelectorAll("[data-testid=dish-allergens] svg")].map((icon) => icon.getAttribute("aria-label")),
+        );
+      };
+      expect(shown()).toEqual([[], []]);
+
       await user.click(option("Soja"));
       expect(option("Soja")).toHaveAttribute("aria-pressed", "true");
-      expect(dishes()).toEqual(["Tantanmen"]);
-      const button = screen.getByTestId("allergen-filter-button");
       expect(button).toHaveTextContent(/^Alérgenos \(1\)$/);
-      // Both sections stay: one still has a dish, the other was already empty (CL1.2.5).
-      expect(screen.getAllByTestId("menu-section")).toHaveLength(2);
-      expect(screen.queryByTestId("no-dishes")).not.toBeInTheDocument();
+      expect(shown()).toEqual([["Soja"], []]);
+      const dish = screen.getAllByTestId("dish")[0];
+      expect(dish.lastElementChild).toBe(within(dish).getByRole("list", { name: "Alérgenos" }));
 
       await user.click(option("Sésamo"));
-      expect(dishes()).toEqual([]);
-      expect(button).toHaveTextContent(/^Alérgenos \(2\)$/);
-      expect(screen.getAllByTestId("section-title").map((title) => title.textContent)).toEqual(["Postres"]);
-      expect(screen.getByTestId("no-dishes")).toHaveTextContent("No hay platos sin los alérgenos indicados.");
-      expect(screen.getByTestId("allergen-legend")).toBeInTheDocument();
+      await user.click(option("Gluten"));
+      await user.click(option("Apio")); // in no dish
+      expect(button).toHaveTextContent(/^Alérgenos \(4\)$/);
+      expect(shown()).toEqual([["Gluten", "Soja"], ["Sésamo"]]);
 
-      await user.click(option("Soja"));
-      await user.click(option("Sésamo"));
+      for (const name of ["Soja", "Sésamo", "Gluten", "Apio"]) await user.click(option(name));
       expect(button).toHaveTextContent(/^Alérgenos$/);
-      expect(dishes()).toEqual(["Tonkotsu", "Tantanmen"]);
+      expect(shown()).toEqual([[], []]);
     });
 
     it("shows the button only after scrolling down to the menu", async () => {

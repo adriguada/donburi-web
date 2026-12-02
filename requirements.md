@@ -51,7 +51,7 @@ CL1. El sistema mostrará la carta/menú del restaurante
         CL1.2.7. El sistema mostrará solo los platos activos; los platos desactivados no aparecerán en la carta
         CL1.2.8. El sistema no mostrará una sección si todos sus platos están desactivados (una sección que no tiene ningún plato se muestra según CL1.2.5)
         CL1.2.9. El sistema mostrará una etiqueta "¡NUEVO!" a la derecha del título de los platos marcados como nuevos
-        CL1.2.10. El sistema mostrará debajo de cada plato los símbolos de sus alérgenos
+        CL1.2.10. El sistema mostrará debajo de cada plato los símbolos de los alérgenos que contenga, solo de los que el cliente haya seleccionado (CL1.7)
     CL1.3. El sistema mostrará información de contacto y dirección al final de la carta
         CL1.3.1. El sistema mostrará la dirección del restaurante
         CL1.3.2. El sistema mostrará el enlace a la cuenta de Instagram del restaurante
@@ -62,14 +62,11 @@ CL1. El sistema mostrará la carta/menú del restaurante
         CL1.4.1. El cliente podrá cambiar el idioma a Español, Inglés, Alemán, Francés y Portugués
         CL1.4.2. El botón para cambiar el idioma será visible en la parte superior de la web
     CL1.5. El sistema mostrará una carta vacía con el mensaje en el centro de la pantalla "Work In Progress..."
-    CL1.6. El sistema mostrará al final de la carta la leyenda con los 14 símbolos de alérgenos y sus significados: gluten, crustáceos, huevos, pescado, cacahuetes, soja, lácteos, frutos de cáscara, apio, mostaza, sésamo, sulfitos, moluscos y altramuces (no se mostrará si la carta está vacía)
-    CL1.7. El sistema permitirá al cliente filtrar la carta por alérgenos
+    CL1.7. El sistema permitirá al cliente indicar sus alergias para ver qué platos las contienen
         CL1.7.1. Al bajar hacia la carta, aparecerá arriba a la derecha un pequeño botón "Alérgenos" (no se mostrará si la carta está vacía)
-        CL1.7.2. Al pulsar el botón se abrirá un menú desplegable con el texto "Indique si tiene alguna alergia:" y todos los alérgenos con sus símbolos y nombres
-        CL1.7.3. El cliente podrá seleccionar varias alergias, y la carta mostrará solo los platos que no contengan ninguna de ellas
-        CL1.7.4. El sistema no mostrará una sección si todos sus platos contienen alguna de las alergias seleccionadas
-        CL1.7.5. El sistema mostrará el mensaje "No hay platos sin los alérgenos indicados." si no queda ningún plato que mostrar
-        CL1.7.6. El botón mostrará entre paréntesis el número de alergias seleccionadas (p. ej. "Alérgenos (2)"), o ninguno si no hay
+        CL1.7.2. Al pulsar el botón se abrirá un menú desplegable con el texto "Indique los alérgenos que desea visualizar" y los 14 alérgenos con sus símbolos y nombres: gluten, crustáceos, huevos, pescado, cacahuetes, soja, lácteos, frutos de cáscara, apio, mostaza, sésamo, sulfitos, moluscos y altramuces
+        CL1.7.3. El cliente podrá seleccionar varias alergias, y la carta mostrará sus símbolos en los platos que las contengan. Si no hay ninguna seleccionada, no se mostrará ningún símbolo en los platos. El filtro no ocultará ningún plato
+        CL1.7.4. El botón mostrará entre paréntesis el número de alergias seleccionadas (p. ej. "Alérgenos (2)"), o ninguno si no hay
     CL1.8. Al compartir el enlace de la web (p. ej. por WhatsApp), la previsualización mostrará el nombre del restaurante y su logo (el del panel de administración)
 AD1. El sistema permitirá al administrador modificar la web de la carta
     AD1.1. El sistema permitirá al administrador gestionar las secciones de la carta
@@ -87,6 +84,8 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
                         AD1.1.2.2.1.2.2. Description (optional)
                         AD1.1.2.2.1.2.3. Price
                         AD1.1.2.2.1.2.4. Spiciness: nivel de picante (0, 1, 2 o 3 guindillas)
+                        AD1.1.2.2.1.2.5. Is_new (optional): marcado como nuevo (AD1.1.2.2.6)
+                        AD1.1.2.2.1.2.6. Allergens (optional): alérgenos (AD1.1.2.2.7)
                 AD1.1.2.2.2. El administrador podrá modificar un plato/item de la sección   
                     AD1.1.2.2.2.1. El sistema permitirá modificar los siguientes campos de un plato/item
                         AD1.1.2.2.2.1.1. Name
@@ -99,10 +98,10 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
                 AD1.1.2.2.5. El administrador podrá activar y desactivar un plato/item
                     AD1.1.2.2.5.1. El estado se cambiará con un botón deslizable en cada plato/item del panel de administración
                     AD1.1.2.2.5.2. El panel de administración mostrará todos los platos/items, e indicará cuáles están desactivados
-                AD1.1.2.2.6. El administrador podrá marcar y desmarcar un plato/item como nuevo, con un botón que estará solo en el menú de edición del plato/item
+                AD1.1.2.2.6. El administrador podrá marcar y desmarcar un plato/item como nuevo, con un botón que estará solo en los menús de creación y de edición del plato/item
                 AD1.1.2.2.7. El administrador podrá añadir y quitar alérgenos a un plato/item
-                    AD1.1.2.2.7.1. El botón "+ Añadir alérgenos", que estará solo en el menú de edición del plato/item, desplegará un menú con todos los alérgenos y sus símbolos
-                    AD1.1.2.2.7.2. Al pulsar un alérgeno del menú, se añadirá al plato/item; al pulsarlo de nuevo, se quitará. Los cambios se aplicarán al guardar la edición
+                    AD1.1.2.2.7.1. El botón "+ Añadir alérgenos", que estará solo en los menús de creación y de edición del plato/item, desplegará un menú con todos los alérgenos y sus símbolos
+                    AD1.1.2.2.7.2. Al pulsar un alérgeno del menú, se añadirá al plato/item; al pulsarlo de nuevo, se quitará. Los cambios se aplicarán al crear el plato/item o al guardar la edición
                     AD1.1.2.2.7.3. El panel de administración mostrará los símbolos de los alérgenos añadidos debajo del plato/item
             AD1.1.2.3. El administrador podrá editar el nombre en japonés de la sección
         AD1.1.3. El sistema permitirá al administrador eliminar una sección
@@ -118,8 +117,9 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIC1 | El cliente accede a la página principal y visualiza una carta vacía | Se muestra el mensaje de carta vacía |
 | PIC2 | El cliente accede a la página principal y visualiza una carta con dos secciones: una con tres platos y otra vacía | Se muestra la sección con tres platos y la sección vacía con el mensaje de sección vacía |
 | PIC3 | El cliente accede a la página principal y accede al enlace de Instagram | La página redirige al perfil de Instagram del restaurante |
-| PIC4 | El cliente visualiza el final de una carta con platos | Se muestra la leyenda con los 14 símbolos de alérgenos y sus significados |
-| PIC5 | El cliente baja a la carta, pulsa el botón "Alérgenos" y selecciona varias alergias; después las deselecciona | El botón aparece arriba a la derecha al bajar a la carta. Solo se muestran los platos que no contienen las alergias seleccionadas, y no se muestran las secciones que se quedan sin platos. El botón indica cuántas alergias hay seleccionadas. Al deseleccionarlas, vuelven a mostrarse todos |
+| PIC4 | El cliente visualiza una carta con platos que contienen alérgenos, sin marcar ninguno en el filtro | No se muestra ningún icono de alérgeno en los platos |
+| PIC5 | El cliente baja a la carta, pulsa el botón "Alérgenos" y selecciona varias alergias; después las deselecciona | El botón aparece arriba a la derecha al bajar a la carta. Al principio no se muestra ningún símbolo en los platos. Al seleccionar alergias, sus símbolos aparecen en los platos que las contienen, y todos los platos siguen mostrándose. El botón indica cuántas alergias hay seleccionadas. Al deseleccionarlas, los símbolos desaparecen |
+| PIC6 | El cliente marca el alérgeno Gluten en el filtro | Aparece el icono de Gluten en todos los platos que lo contienen, y solo en ellos. No aparecen otros iconos ni se oculta ningún plato |
 | PIA1 | El administrador añade una sección nueva a la carta | La sección se añade correctamente y se visualiza con el mensaje de sección vacía |
 | PIA2 | El administrador intenta añadir una sección con nombre existente | Se muestra un mensaje de error que explica que la sección ya existe |
 | PIA3 | El administrador elimina una sección existente con platos | La sección se borra y todos los platos que contenía también. Ya no se visualizan en la carta ni la sección ni los platos |
@@ -133,13 +133,14 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIA11 | El administrador marca un plato como desactivado y después lo vuelve a marcar como activo | Al desactivarlo, el plato deja de mostrarse en la carta. Al activarlo, vuelve a mostrarse |
 | PIA12 | El administrador marca todos los platos de una sección como desactivados | En la carta no se muestran ni la sección ni ninguno de sus platos. El resto de secciones no cambia |
 | PIA13 | El administrador marca un plato como nuevo en su menú de edición y después lo desmarca | Al marcarlo, la etiqueta "¡NUEVO!" aparece en la carta a la derecha del título de ese plato. Al desmarcarlo, desaparece. El botón del panel es azul al marcarlo y marrón grisáceo al desmarcarlo |
-| PIA14 | El administrador añade dos alérgenos a un plato con el botón "Añadir alérgenos" de su menú de edición y después quita uno | Los símbolos aparecen debajo del plato en el panel y en la carta. Al quitar uno, deja de mostrarse. El resto de platos no cambia |
+| PIA14 | El administrador añade dos alérgenos a un plato con el botón "Añadir alérgenos" de su menú de edición y después quita uno | Los símbolos aparecen debajo del plato en el panel y, al seleccionar esos alérgenos en el filtro, en la carta. Al quitar uno, deja de mostrarse. El resto de platos no cambia |
+| PIA15 | El administrador crea un plato marcado como nuevo y con dos alérgenos desde el menú de creación | El plato se visualiza en la carta con la etiqueta "¡NUEVO!", y el panel muestra sus alérgenos. Al marcar uno de ellos en el filtro de la carta, aparece su icono en el plato. El resto de platos no cambia |
 
 ## Diseño de interfaz
 Los botones de editar y borrar secciones y platos serán símbolos de lápiz y papelera, respectivamente.
 Los botones para arrastrar secciones y platos no tendrán borde, y los de los platos serán más pequeños que los de las secciones.
 La etiqueta de plato nuevo será un rectángulo azul pequeño, con las esquinas redondeadas y el texto "¡NUEVO!" en blanco.
-El botón para marcar un plato como nuevo será el contorno de un rectángulo con las esquinas redondeadas y el texto "NUEVO" en el interior: azul si el plato está marcado como nuevo y marrón grisáceo claro si no lo está. Estará en el menú de edición del plato. El botón deslizante para activar o desactivar el plato estará a la izquierda del botón de editar.
+El botón para marcar un plato como nuevo será el contorno de un rectángulo con las esquinas redondeadas y el texto "NUEVO" en el interior: azul si el plato está marcado como nuevo y marrón grisáceo claro si no lo está. Estará en los menús de creación y de edición del plato. El botón deslizante para activar o desactivar el plato estará a la izquierda del botón de editar.
 Los símbolos de alérgenos serán dibujos propios de línea fina dentro de un círculo, uno por cada alérgeno, con todas sus líneas (el círculo y el dibujo interior) de un color pastel distinto para cada uno, sin relleno. En la carta serán algo más pequeños que en el panel de administración.
 Las secciones se mostrarán centradas: el título de la sección y, debajo, su título en japonés (con caracteres japoneses).
 La minimización de las secciones se hará pulsando en un icono '-', y la expansión de las secciones con un icono '+' localizado arriba a la izquierda de la sección, sin estar dentro de un círculo o figura
@@ -147,7 +148,7 @@ Al minimizar o maximizar una sección, habrá una transición suave
 Habrá una separación amplia entre secciones, a ambos lados de la línea que las divide
 La tipografía para la carta será Shippori Mincho
 Para facilitar la lectura, los nombres y precios de los platos irán en negrita, y las descripciones en un marrón oscuro y con trazo grueso
-Para facilitar la lectura, las secciones y los platos se mostrarán sobre un fondo de color pergamino, decorado con flores de cerezo dibujadas en línea fina (fine line) de color rojo pastel claro, dispersas y sutiles para no dificultar la lectura; el patrón de ondas (seigaiha), con ondas grandes y suaves, quedará en la portada y, en pantallas anchas, en los márgenes alrededor de la carta. El fondo de la carta tendrá las esquinas superiores algo redondeadas.
+Para facilitar la lectura, las secciones y los platos se mostrarán sobre un fondo de color pergamino, decorado con flores de cerezo dibujadas en línea fina (fine line) de color rojo pastel claro, dispersas y sutiles para no dificultar la lectura; el patrón de ondas (seigaiha), con ondas grandes y suaves, quedará en la portada y, en pantallas anchas, en los márgenes alrededor de la carta. El fondo de la carta tendrá las cuatro esquinas algo redondeadas y una pequeña separación con el pie de página.
 Los enlaces de WhatsApp e Instagram serán los iconos de las aplicaciones correspondientes.
 Los precios estarán separados del plato por una línea continua fina tipo _
 El logo del restaurante se desvanecerá hacia arriba al deslizar para bajar por la página, y volverá a aparecer con una transición al deslizar para subir por la página. Al subir por la página, el tamaño del header será más reducido y el logo no tendrá el texto de la parte inferior.

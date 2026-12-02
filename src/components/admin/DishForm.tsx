@@ -8,7 +8,7 @@ import { NewToggle } from "./NewToggle";
 const SPICINESS_LEVELS = Array.from({ length: MAX_SPICINESS + 1 }, (_, level) => level);
 
 interface Props {
-  /** The dish being edited; none to add a new one (without the "NUEVO" and allergen controls). */
+  /** The dish being edited; none to add a new one. */
   dish?: Dish;
   submitLabel: string;
   /** Persists the dish. Throwing shows the error message and keeps the form open. */
@@ -33,6 +33,8 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
     setDescription("");
     setPrice("");
     setSpiciness(0);
+    setIsNew(false);
+    setAllergens([]);
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -50,7 +52,8 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
         description: description.trim() || null,
         price: parsedPrice,
         spiciness,
-        ...(dish && { isNew, allergens }),
+        isNew,
+        allergens,
       });
       if (!dish) reset();
     } catch (err) {
@@ -123,12 +126,8 @@ export function DishForm({ dish, submitLabel, onSubmit, onCancel, testId }: Prop
           </div>
         </fieldset>
       </div>
-      {dish && (
-        <>
-          <NewToggle dishName={dish.name} isNew={isNew} onChange={setIsNew} />
-          <AllergenPicker dishName={dish.name} allergens={allergens} onChange={setAllergens} />
-        </>
-      )}
+      <NewToggle dishName={dish?.name} isNew={isNew} onChange={setIsNew} />
+      <AllergenPicker dishName={dish?.name} allergens={allergens} onChange={setAllergens} />
       {error && (
         <p className="form-error" role="alert" data-testid="form-error">
           {error}

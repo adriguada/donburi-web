@@ -5,7 +5,8 @@ import { AllergenList } from "../AllergenList";
 import { AllergenOptions } from "../AllergenOptions";
 
 interface Props {
-  dishName: string;
+  /** None while adding a new dish. */
+  dishName?: string;
   allergens: Allergen[];
   onChange: (allergens: Allergen[]) => void;
 }
@@ -26,7 +27,7 @@ export function AllergenPicker({ dishName, allergens, onChange }: Props) {
         className="allergen-picker-button"
         aria-expanded={open}
         aria-controls={listId}
-        aria-label={`Añadir alérgenos al plato ${dishName}`}
+        aria-label={dishName ? `Añadir alérgenos al plato ${dishName}` : "Añadir alérgenos al plato"}
         data-testid="add-allergens"
         onClick={() => setOpen(!open)}
       >

@@ -1,4 +1,4 @@
-// Selenium integration tests for the admin panel: PIA1–PIA14 in requirements.md.
+// Selenium integration tests for the admin panel: PIA1–PIA15 in requirements.md.
 import { Origin, By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -410,7 +410,8 @@ describe("Panel de administración (PIA)", () => {
     await seedSection("Ramen", RAMEN);
     const press = async (isNew: boolean) => {
       await openAdmin(driver);
-      expect(await driver.findElements(By.css("[data-testid=toggle-new]"))).toHaveLength(0); // only in the edit form
+      const dishRow = await adminDish(await adminSection(driver, "Ramen"), "Miso");
+      expect(await dishRow.findElements(By.css("[data-testid=toggle-new]"))).toHaveLength(0); // only in the forms
       const form = await openEditDishForm("Ramen", "Miso");
       const button = await form.findElement(By.css("[data-testid=toggle-new]"));
       await button.click();
@@ -462,8 +463,15 @@ describe("Panel de administración (PIA)", () => {
       }
       return keys;
     };
+    /** Symbols on the menu once the customer picks gluten and soy in the filter. */
     const onMenu = async () => {
       await openMenu(driver);
+      await driver.executeScript("document.getElementById('carta').scrollIntoView()");
+      await (await waitFor(driver, "[data-testid=allergen-filter-button]")).click();
+      const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
+      for (const allergen of ["gluten", "soy"]) {
+        await (await panel.findElement(By.css(`[data-testid=allergen-${allergen}]`))).click();
+      }
       const result: Record<string, string[]> = {};
       for (const dish of await driver.findElements(By.css("[data-testid=dish]"))) {
         const name = await dish.findElement(By.css("[data-testid=dish-name]"));
@@ -480,7 +488,7 @@ describe("Panel de administración (PIA)", () => {
       form.findElement(By.css(`[data-testid=allergen-${allergen}]`)).click();
 
     await openAdmin(driver);
-    expect(await driver.findElements(By.css("[data-testid=add-allergens]"))).toHaveLength(0); // only in the edit form
+    expect(await (await row()).findElements(By.css("[data-testid=add-allergens]"))).toHaveLength(0); // only in the forms
     let form = await openEditDishForm("Ramen", "Miso");
     const options = await form.findElement(By.css("[data-testid=allergen-options]"));
     expect(await options.isDisplayed()).toBe(false);
@@ -501,5 +509,45 @@ describe("Panel de administración (PIA)", () => {
     await save(form);
     await waitUntil(driver, async () => (await symbols(await row())).join() === ["gluten"].join(), "the panel does not show the saved allergens");
     expect(await onMenu()).toEqual({ Shoyu: [], Miso: ["gluten"], Tonkotsu: [] });
+  });
+
+  it("PIA15: un plato se crea marcado como nuevo y con alérgenos desde el menú de creación", async () => {
+    await seedSection("Ramen", RAMEN);
+    await openAdmin(driver);
+    const form = await openAddDishForm("Ramen");
+    await fill(form, "input[name=name]", "Tantanmen");
+    await fill(form, "input[name=price]", "14.5");
+    await form.findElement(By.css("[data-testid=toggle-new]")).click();
+    await form.findElement(By.css("[data-testid=add-allergens]")).click();
+    for (const allergen of ["sesame", "gluten"]) {
+      await form.findElement(By.css(`[data-testid=allergen-${allergen}]`)).click();
+    }
+    await form.findElement(By.css("button[type=submit]")).click();
+    await waitUntil(driver, async () => (await adminDishNames("Ramen")).includes("Tantanmen"), "Tantanmen was not added");
+
+    const row = await adminDish(await adminSection(driver, "Ramen"), "Tantanmen");
+    const icons = await row.findElements(By.css("[data-testid=dish-allergens] svg"));
+    expect(await Promise.all(icons.map((icon) => icon.getAttribute("data-allergen")))).toEqual(["gluten", "sesame"]);
+
+    const onMenu = async () => {
+      const result: Record<string, { isNew: boolean; allergens: (string | null)[] }> = {};
+      for (const dish of await driver.findElements(By.css("[data-testid=dish]"))) {
+        const name = await (await dish.findElement(By.css("[data-testid=dish-name]"))).getText();
+        const symbols = await dish.findElements(By.css("[data-testid=dish-allergens] svg"));
+        result[name] = {
+          isNew: (await dish.findElements(By.css("[data-testid=new-badge]"))).length === 1,
+          allergens: await Promise.all(symbols.map((symbol) => symbol.getAttribute("data-allergen"))),
+        };
+      }
+      return result;
+    };
+    const plain = { isNew: false, allergens: [] };
+    await openMenu(driver);
+    expect(await onMenu()).toEqual({ Shoyu: plain, Miso: plain, Tonkotsu: plain, Tantanmen: { isNew: true, allergens: [] } });
+    await driver.executeScript("document.getElementById('carta').scrollIntoView()");
+    await (await waitFor(driver, "[data-testid=allergen-filter-button]")).click();
+    const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
+    await (await panel.findElement(By.css("[data-testid=allergen-gluten]"))).click();
+    expect((await onMenu()).Tantanmen).toEqual({ isNew: true, allergens: ["gluten"] });
   });
 });
