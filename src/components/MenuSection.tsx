@@ -10,7 +10,6 @@ export const WIP_MESSAGE = "Work In Progress...";
 
 interface Props {
   section: Section;
-  /** Allergens picked by the customer: the only ones whose symbols are shown on the dishes (CL1.7). */
   shownAllergens: Allergen[];
 }
 
@@ -41,12 +40,12 @@ export function MenuSection({ section, shownAllergens }: Props) {
               </span>
             )}
           </span>
-          {/* Empty column matching the icon so the titles are centred on the screen. */}
+          {/* Balances the icon column to keep the titles centred. */}
           <span className="toggle-spacer" aria-hidden="true" />
         </button>
       </h2>
-      {/* Collapsing animates the row height from 1fr to 0fr (smooth transition);
-          visibility hides the content from assistive tech once collapsed. */}
+      {/* Collapsed content stays mounted so its height can be animated; inert and
+          visibility hide it from assistive technology. */}
       <div
         id={contentId}
         className="section-content"
@@ -68,7 +67,6 @@ export function MenuSection({ section, shownAllergens }: Props) {
                       <span className="dish-name" data-testid="dish-name">
                         {dish.name}
                       </span>
-                      {/* Inline, so it follows the last word when the name wraps. */}
                       {dish.isNew && <NewBadge />}
                     </span>
                     <SpicyIcon level={dish.spiciness} />

@@ -51,7 +51,6 @@ export async function getMenu() {
   return (await response.json()) as import("../../shared/types").Menu;
 }
 
-/** The whole menu as the admin panel sees it, inactive dishes included. */
 export async function getAdminMenu() {
   const response = await call("GET", "/api/section");
   return (await response.json()) as import("../../shared/types").Menu;

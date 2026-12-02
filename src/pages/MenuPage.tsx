@@ -15,7 +15,6 @@ export function MenuPage() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [allergies, setAllergies] = useState<Allergen[]>([]);
   const { visible: logoVisible, atTop } = useShowOnScrollUp();
-  // When the header comes back mid-page it is smaller and the logo loses its lettering.
   const compactHeader = !atTop;
 
   useEffect(() => {

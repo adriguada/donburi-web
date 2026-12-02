@@ -3,17 +3,15 @@ import type { SectionInput } from "../../../shared/types";
 import { errorMessage } from "../../api";
 
 interface Props {
-  /** Label of the main (Spanish) title field. */
   label: string;
   submitLabel: string;
   initial?: SectionInput;
-  /** Persists the section. Throwing shows the error message and keeps the form open. */
+  /** Persists the section. If it throws, the form shows the error message. */
   onSubmit: (input: SectionInput) => Promise<void>;
   onCancel?: () => void;
   testId: string;
 }
 
-/** Form used to create or rename a section: title plus optional Japanese title. */
 export function SectionForm({ label, submitLabel, initial, onSubmit, onCancel, testId }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [titleJa, setTitleJa] = useState(initial?.titleJa ?? "");

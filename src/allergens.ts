@@ -1,6 +1,5 @@
 import { ALLERGENS, type Allergen } from "../shared/types";
 
-/** Spanish names of the allergens, as shown on the menu and in the admin panel. */
 export const ALLERGEN_NAMES: Record<Allergen, string> = {
   gluten: "Gluten",
   crustaceans: "Crustáceos",
@@ -18,7 +17,7 @@ export const ALLERGEN_NAMES: Record<Allergen, string> = {
   lupins: "Altramuces",
 };
 
-/** Adds the allergen to the list (kept in ALLERGENS order), or removes it if it was already there. */
+/** Returns the list with the allergen added, or removed if present. The result is in ALLERGENS order. */
 export function toggleAllergen(list: Allergen[], allergen: Allergen): Allergen[] {
   return ALLERGENS.filter((other) => list.includes(other) !== (other === allergen));
 }

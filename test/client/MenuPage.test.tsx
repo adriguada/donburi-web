@@ -73,14 +73,14 @@ describe("MenuPage", () => {
     const toggle = await screen.findByRole("button", { name: /^Ramen/ });
     const icon = () => within(toggle).getByTestId("section-toggle-icon");
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(icon()).toHaveAttribute("data-state", "expanded"); // '−' icon
+    expect(icon()).toHaveAttribute("data-state", "expanded");
     expect(screen.getByText("Tonkotsu")).toBeVisible();
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(icon()).toHaveAttribute("data-state", "collapsed"); // '+' icon
+    expect(icon()).toHaveAttribute("data-state", "collapsed");
     expect(screen.getByText("Tonkotsu")).not.toBeVisible();
-    // The content stays mounted so the height can animate (smooth transition).
+    // Collapsed content stays mounted.
     const content = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     expect(content).toHaveAttribute("data-expanded", "false");
     expect(content).toHaveAttribute("inert");
@@ -197,7 +197,7 @@ describe("MenuPage", () => {
 
       await user.click(option("Sésamo"));
       await user.click(option("Gluten"));
-      await user.click(option("Apio")); // in no dish
+      await user.click(option("Apio")); // not contained in any dish
       expect(button).toHaveTextContent(/^Alérgenos \(4\)$/);
       expect(shown()).toEqual([["Gluten", "Soja"], ["Sésamo"]]);
 
@@ -259,7 +259,7 @@ describe("MenuPage", () => {
     };
     const logo = () => within(header).getByRole("img", { name: /logo de donburi/i });
     expect(header).toHaveAttribute("data-visible", "true");
-    expect(header).toHaveAttribute("data-compact", "false"); // full header at the top
+    expect(header).toHaveAttribute("data-compact", "false");
     expect(logo()).toHaveAttribute("data-compact", "false");
 
     scrollTo(300);
@@ -270,7 +270,6 @@ describe("MenuPage", () => {
     scrollTo(150);
     await waitFor(() => expect(header).toHaveAttribute("data-visible", "true"));
     expect(header).not.toHaveClass("menu-header-hidden");
-    // Reappearing mid-page: smaller header, logo without the lettering.
     expect(header).toHaveAttribute("data-compact", "true");
     expect(header).toHaveClass("menu-header-compact");
     expect(logo()).toHaveAttribute("data-compact", "true");
@@ -280,7 +279,7 @@ describe("MenuPage", () => {
     await waitFor(() => expect(header).toHaveAttribute("data-visible", "false"));
     scrollTo(0);
     await waitFor(() => expect(header).toHaveAttribute("data-visible", "true"));
-    expect(header).toHaveAttribute("data-compact", "false"); // back to the full header at the top
+    expect(header).toHaveAttribute("data-compact", "false");
     expect(logo().getAttribute("src")).not.toMatch(/compact/);
   });
 
@@ -288,14 +287,12 @@ describe("MenuPage", () => {
     renderWithMenu(menu);
     await screen.findByText("Tonkotsu");
     const hero = screen.getByTestId("hero");
-    // The hero comes right after the header and before the menu.
     expect(screen.getByTestId("menu-header").nextElementSibling).toBe(hero);
     expect(within(hero).getByRole("img", { name: /pulpo comiendo ramen/i })).toBeInTheDocument();
-    // The Japanese lettering is a separate image along the right edge.
     expect(within(hero).getByRole("img", { name: /ドンブリラーメンバー/ })).toHaveAttribute("lang", "ja");
     const link = within(hero).getByRole("link", { name: "Carta" });
     expect(link).toHaveAttribute("href", "#carta");
-    expect(link.querySelector("svg")).not.toBeNull(); // the down chevron
+    expect(link.querySelector("svg")).not.toBeNull();
     expect(document.getElementById("carta")).toContainElement(screen.getByText("Tonkotsu"));
   });
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 /**
- * True once the element with the given id has been scrolled up to the middle
- * of the screen (or the page cannot be scrolled any further down).
+ * Returns whether the element with the given id has reached the middle of the
+ * viewport, or the page is scrolled to the bottom.
  */
 export function useReached(id: string): boolean {
   const [reached, setReached] = useState(false);

@@ -7,7 +7,6 @@ interface Props {
   onToggle: (active: boolean) => Promise<void>;
 }
 
-/** Sliding switch that shows or hides a dish on the public menu (AD1.1.2.2.5). */
 export function ActiveSwitch({ dish, onToggle }: Props) {
   const [busy, setBusy] = useState(false);
   return (

@@ -35,7 +35,6 @@ interface DishRow {
   allergens: string;
 }
 
-/** Result of a write: the stored entity, or why it could not be written. */
 export type WriteResult<T> = { ok: true; value: T } | { ok: false; reason: "not_found" | "conflict" };
 
 const DISH_COLUMNS = "id, section_id, name, description, price_cents, spiciness, active, is_new, allergens";
@@ -64,9 +63,8 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
- * The menu customers see: only active dishes (CL1.2.7), without the sections
- * whose dishes are all inactive (CL1.2.8). A section with no dishes at all is
- * kept, to show its "Work In Progress..." message (CL1.2.5).
+ * Returns the public menu: active dishes only (CL1.2.7). Sections whose dishes
+ * are all inactive are omitted (CL1.2.8); empty sections are kept (CL1.2.5).
  */
 export async function getPublicMenu(db: D1Database): Promise<Menu> {
   const { sections } = await getMenu(db);
@@ -77,7 +75,7 @@ export async function getPublicMenu(db: D1Database): Promise<Menu> {
   };
 }
 
-/** The whole menu, inactive dishes included (admin panel). */
+/** Returns the whole menu, inactive dishes included. */
 export async function getMenu(db: D1Database): Promise<Menu> {
   const [sections, dishes] = await db.batch([
     db.prepare(`SELECT ${SECTION_COLUMNS} FROM sections ORDER BY "order", id`),
@@ -138,9 +136,9 @@ export async function updateSection(
 }
 
 /**
- * Sets the order of the sections on the menu (AD1.1.4). `sectionIds` must list
- * every existing section exactly once; otherwise nothing changes and the
- * result is a conflict (the admin is looking at a stale menu).
+ * Sets the order of the sections (AD1.1.4). `sectionIds` must list every
+ * existing section exactly once; otherwise the result is a conflict and nothing
+ * is written.
  */
 export async function reorderSections(db: D1Database, sectionIds: number[]): Promise<WriteResult<Menu>> {
   const existing = await db.prepare("SELECT id FROM sections").all<{ id: number }>();
@@ -156,7 +154,7 @@ export async function reorderSections(db: D1Database, sectionIds: number[]): Pro
   return { ok: true, value: await getMenu(db) };
 }
 
-/** Deletes a section and every dish in it, atomically. Returns false if the section does not exist. */
+/** Deletes a section and its dishes in a single transaction. */
 export async function deleteSection(db: D1Database, id: number): Promise<boolean> {
   const [, section] = await db.batch([
     db.prepare("DELETE FROM dishes WHERE section_id = ?").bind(id),
@@ -166,9 +164,9 @@ export async function deleteSection(db: D1Database, id: number): Promise<boolean
 }
 
 /**
- * Sets the order of the dishes inside one section (AD1.1.2.2.4). `dishIds` must
- * list every dish of that section exactly once; otherwise nothing changes and
- * the result is a conflict (the admin is looking at a stale menu).
+ * Sets the order of the dishes within a section (AD1.1.2.2.4). `dishIds` must
+ * list every dish of that section exactly once; otherwise the result is a
+ * conflict and nothing is written.
  */
 export async function reorderDishes(
   db: D1Database,
@@ -221,6 +219,10 @@ export async function createDish(db: D1Database, input: NewDishInput): Promise<W
   }
 }
 
+/**
+ * Updates a dish. `active`, `isNew` and `allergens` keep their stored value when
+ * omitted. A duplicate name in the section is a conflict.
+ */
 export async function updateDish(db: D1Database, id: number, input: DishInput): Promise<WriteResult<Dish>> {
   try {
     const row = await db

@@ -1,6 +1,6 @@
-// Types shared between the Worker API (worker/) and the React client (src/).
+/** API contract shared by the Worker (worker/) and the React client (src/). */
 
-/** The 14 allergens that must be declared in the EU, in display order. */
+/** Keys of the 14 allergens of mandatory declaration in the EU, in display order. */
 export const ALLERGENS = [
   "gluten",
   "crustaceans",
@@ -25,15 +25,13 @@ export interface Dish {
   sectionId: number;
   name: string;
   description: string | null;
-  /** Price in euros (e.g. 12.5). Stored as integer cents in D1. */
+  /** In euros; stored as integer cents. */
   price: number;
-  /** Number of hot peppers shown next to the dish: 0 (not spicy) to MAX_SPICINESS. */
+  /** From 0 (not spicy) to MAX_SPICINESS. */
   spiciness: number;
-  /** False hides the dish from the public menu (CL1.2.7). */
   active: boolean;
-  /** Shows the "NUEVO" badge next to the name (CL1.2.9). */
   isNew: boolean;
-  /** Symbols shown under the dish (CL1.2.10), in ALLERGENS order. */
+  /** In ALLERGENS order. */
   allergens: Allergen[];
 }
 
@@ -42,7 +40,6 @@ export const MAX_SPICINESS = 3;
 export interface Section {
   id: number;
   title: string;
-  /** Japanese title shown under the title on the menu (optional). */
   titleJa: string | null;
   dishes: Dish[];
 }
@@ -98,5 +95,6 @@ export type ApiErrorCode =
 
 export interface ApiError {
   error: ApiErrorCode;
+  /** User-facing text in Spanish. */
   message: string;
 }

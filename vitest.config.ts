@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // Worker API + D1, running inside the Workers runtime (workerd).
         plugins: [
           cloudflareTest(async () => ({
             wrangler: { configPath: "./wrangler.jsonc" },
@@ -25,7 +24,6 @@ export default defineConfig({
         },
       },
       {
-        // React components in jsdom with a mocked fetch.
         plugins: [react()],
         test: {
           name: "client",
@@ -35,7 +33,6 @@ export default defineConfig({
         },
       },
       {
-        // Selenium integration tests (requirements.md, "Plan de pruebas") against a local dev server.
         test: {
           name: "e2e",
           include: ["test/e2e/**/*.test.ts"],

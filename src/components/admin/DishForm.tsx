@@ -8,10 +8,9 @@ import { NewToggle } from "./NewToggle";
 const SPICINESS_LEVELS = Array.from({ length: MAX_SPICINESS + 1 }, (_, level) => level);
 
 interface Props {
-  /** The dish being edited; none to add a new one. */
   dish?: Dish;
   submitLabel: string;
-  /** Persists the dish. Throwing shows the error message and keeps the form open. */
+  /** Persists the dish. If it throws, the form shows the error message. */
   onSubmit: (input: DishInput) => Promise<void>;
   onCancel?: () => void;
   testId: string;

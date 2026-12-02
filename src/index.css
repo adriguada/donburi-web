@@ -1,5 +1,3 @@
-/* Warm light theme (parchment and espresso ink, never stark white) so the
-   menu is easy on the eyes in a dim restaurant. Not a dark mode. */
 :root {
   --paper: #efe3d3;
   --surface: rgb(250 243 233 / 0.92);
@@ -15,7 +13,6 @@
   --shadow: 0 1px 2px rgb(60 35 20 / 0.08), 0 4px 12px rgb(60 35 20 / 0.08);
 
   --pattern: url("./assets/seigaiha.svg");
-  /* Large, soft waves: small high-contrast ones made reading tiring. */
   --pattern-size: 200px 100px;
 
   --font: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
@@ -26,7 +23,6 @@
   color-scheme: light;
 }
 
-/* Phones: slightly smaller base size (Shippori Mincho is a wide face). */
 @media (max-width: 599px) {
   :root {
     font-size: 17px;
@@ -47,7 +43,8 @@ body {
   margin: 0;
 }
 
-/* Seigaiha pattern fixed to the viewport (works on iOS, unlike background-attachment: fixed). */
+/* Viewport-fixed page pattern. A pseudo-element is used because iOS does not
+   support background-attachment: fixed. */
 body::before {
   content: "";
   position: fixed;

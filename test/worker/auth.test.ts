@@ -98,7 +98,7 @@ describe("authenticate", () => {
     new Request("https://x", { headers: { "Cf-Access-Jwt-Assertion": await sign(overrides) } });
 
   it("rejects a valid Access token for an email that is not in ADMIN_EMAILS (second barrier)", async () => {
-    // The Access policy let this user in (the token is genuine), but the Worker still says no.
+    // Genuine token, so only the email check can reject it.
     const result = await authenticate(await withToken({ email: "intruder@gmail.com" }), accessEnv, jwks);
     expect(result).toEqual({ ok: false, reason: "forbidden_email" });
   });

@@ -7,7 +7,6 @@ interface Props {
   onToggle: (allergen: Allergen) => void;
 }
 
-/** Every allergen as a toggle button with its symbol and name. */
 export function AllergenOptions({ selected, onToggle }: Props) {
   return (
     <ul className="allergen-options" data-testid="allergen-options">

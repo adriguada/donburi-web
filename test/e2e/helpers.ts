@@ -36,7 +36,6 @@ async function apiCall<T>(method: string, path: string, body?: unknown): Promise
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-/** The whole stored menu (admin view), inactive dishes included. */
 export const getMenu = () => apiCall<Menu>("GET", "/api/section");
 
 export async function resetMenu(): Promise<void> {
@@ -91,12 +90,10 @@ export async function waitUntil<T>(driver: WebDriver, condition: () => Promise<T
 
 export interface RenderedSection {
   title: string;
-  /** peppers: number of hot peppers shown next to the dish (0–3). */
   dishes: { name: string; peppers: number }[];
   emptyMessage: string | null;
 }
 
-/** Opens the public menu and waits for it to finish loading. */
 export async function openMenu(driver: WebDriver): Promise<void> {
   await driver.get(`${baseUrl}/`);
   await waitFor(driver, "[data-testid=menu-empty], [data-testid=menu-section]");
@@ -107,7 +104,6 @@ async function peppersOf(dish: WebElement): Promise<number> {
   if (icons.length === 0) return 0;
   const text = await icons[0].getText();
   const level = Number(await icons[0].getAttribute("data-level"));
-  // The visible text must contain one pepper per level.
   if ([...text.matchAll(/🌶/gu)].length !== level) throw new Error(`"${text}" does not show ${level} peppers`);
   return level;
 }

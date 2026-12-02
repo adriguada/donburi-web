@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import type { Allergen } from "../../shared/types";
 import { ALLERGEN_NAMES } from "../allergens";
 
-// Own line drawings inside a circle, on a 48×48 grid in the colour of each allergen (COLORS).
 const HEXAGON = "M0-6.5 5.6-3.2v6.5L0 6.5-5.6 3.2v-6.5z";
 const SEED = "M0-4.4c2.4 1.8 2.8 5.2 0 7.6-2.8-2.4-2.4-5.8 0-7.6z";
 
+/** Line drawing of each allergen on a 48×48 grid, enclosed in a circle by AllergenIcon. */
 const DRAWINGS: Record<Allergen, ReactNode> = {
   gluten: (
     <g transform="rotate(35 24 24)">
@@ -114,7 +114,6 @@ const DRAWINGS: Record<Allergen, ReactNode> = {
   ),
 };
 
-/** Pastel colour of the lines of each symbol, dark enough to read on the parchment. */
 const COLORS: Record<Allergen, string> = {
   gluten: "#c08a1e",
   crustaceans: "#d96a50",
@@ -133,8 +132,8 @@ const COLORS: Record<Allergen, string> = {
 };
 
 /**
- * Symbol of an allergen (CL1.2.1). Decorative when its name is written next
- * to it; otherwise (`labelled`) the name is its accessible name and tooltip.
+ * Symbol of an allergen (CL1.2.10). Decorative by default; with `labelled`, the
+ * allergen's name is exposed as its accessible name and tooltip.
  */
 export function AllergenIcon({ allergen, labelled = false }: { allergen: Allergen; labelled?: boolean }) {
   const name = ALLERGEN_NAMES[allergen];

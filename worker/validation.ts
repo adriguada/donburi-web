@@ -11,6 +11,7 @@ import {
 
 export const MAX_TITLE_LENGTH = 100;
 export const MAX_DESCRIPTION_LENGTH = 500;
+/** Maximum price of a dish, in euros. */
 export const MAX_PRICE = 100_000;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -93,6 +94,10 @@ function isAllergen(value: unknown): value is Allergen {
   return (ALLERGENS as readonly unknown[]).includes(value);
 }
 
+/**
+ * Parses the body of a dish update request. Fields that keep their stored value
+ * when omitted (active, isNew, allergens) are left undefined.
+ */
 export function parseDishInput(body: unknown): Parsed<DishInput> {
   if (!isRecord(body)) return { ok: false, message: "El cuerpo de la petición debe ser un objeto JSON." };
 
@@ -156,7 +161,6 @@ export function parseNewDishInput(body: unknown): Parsed<NewDishInput> {
   return { ok: true, value: { ...dish.value, sectionId } };
 }
 
-/** Converts euros to integer cents (12.5 → 1250). */
 export function toCents(price: number): number {
   return Math.round(price * 100);
 }

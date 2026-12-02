@@ -50,7 +50,6 @@ describe("Carta pública (PIC)", () => {
     expect(await driver.findElements(By.css("[data-testid=menu-empty]"))).toHaveLength(0);
   });
 
-  /** Allergen symbols visible under each dish of the menu. */
   async function symbolsByDish() {
     const result: Record<string, string[]> = {};
     for (const dish of await driver.findElements(By.css("[data-testid=dish]"))) {
@@ -92,13 +91,13 @@ describe("Carta pública (PIC)", () => {
     const none = { Shoyu: [], Miso: [], Vegano: [], Edamame: [] };
 
     await openMenu(driver);
-    expect(await buttons()).toHaveLength(0); // not on the opening screen
+    expect(await buttons()).toHaveLength(0);
     await driver.executeScript("document.getElementById('carta').scrollIntoView()");
     const button = await waitFor(driver, "[data-testid=allergen-filter-button]");
     expect(await button.getText()).toBe("Alérgenos");
     const rect = await button.getRect();
     const viewport = await driver.executeScript<number>("return document.documentElement.clientWidth");
-    expect(rect.x + rect.width).toBeGreaterThan(viewport - 30); // top right of the screen
+    expect(rect.x + rect.width).toBeGreaterThan(viewport - 30);
     expect(await driver.executeScript<number>("return arguments[0].getBoundingClientRect().top", button)).toBeLessThan(40);
 
     await button.click();
@@ -136,7 +135,6 @@ describe("Carta pública (PIC)", () => {
     await gluten.click();
     expect(await gluten.getAttribute("aria-pressed")).toBe("true");
 
-    // Only the gluten symbol, only on the dishes with gluten; no dish is hidden.
     expect(await symbolsByDish()).toEqual({ Shoyu: ["gluten"], Miso: [], Vegano: [], Gyozas: ["gluten"] });
     for (const icon of await driver.findElements(By.css("[data-testid=dish-allergens] svg"))) {
       expect(await icon.getAttribute("aria-label")).toBe("Gluten");
@@ -189,11 +187,9 @@ describe("Carta pública (PIC)", () => {
     await driver.executeScript("window.scrollBy(0, -200)");
     await waitUntil(driver, async () => (await headerState()).opacity === 1, "logo did not reappear on scroll up");
     expect((await headerState()).visible).toBe("true");
-    // It reappears at the top of the viewport (sticky), not only at the top of the page.
     const top = await driver.executeScript<number>("return arguments[0].getBoundingClientRect().top", header);
     expect(Math.abs(top)).toBeLessThan(5);
 
-    // Mid-page it comes back smaller, with the bowl-only logo (no lettering).
     const frameSize = () =>
       driver.executeScript<number>("return document.querySelector('.menu-header-inner').getBoundingClientRect().width");
     const fullSize = await driver.executeScript<number>(
@@ -202,11 +198,10 @@ describe("Carta pública (PIC)", () => {
     await waitUntil(driver, async () => (await frameSize()) < fullSize * 0.6, "header did not shrink when reappearing");
     const logo = await header.findElement(By.css("img"));
     expect(await logo.getAttribute("data-compact")).toBe("true");
-    // Shrinking the header must not move the page.
+    // The header size must not affect the page layout.
     const scrollBefore = await driver.executeScript<number>("return scrollY");
     expect(scrollBefore).toBe(400);
 
-    // Back at the very top: full-size header with the lettering again.
     await driver.executeScript("window.scrollTo(0, 0)");
     await waitUntil(driver, async () => Math.round(await frameSize()) === fullSize, "header did not grow back at the top");
     expect(await logo.getAttribute("data-compact")).toBe("false");
@@ -235,7 +230,7 @@ describe("Carta pública (PIC)", () => {
     expect(octopus.top).toBeGreaterThanOrEqual(frame.bottom);
     expect(octopus.bottom).toBeLessThanOrEqual(label.top);
     expect(octopus.bottom - octopus.top).toBeGreaterThan(200);
-    // The lettering sits right next to the octopus, without overlapping it, the frame or the screen edge.
+    // The lettering is next to the octopus and does not overlap it, the frame or the screen edge.
     expect(letters.left).toBeGreaterThanOrEqual(octopus.right);
     expect(letters.left - octopus.right).toBeLessThan(20);
     expect(letters.top).toBeGreaterThanOrEqual(frame.bottom);
@@ -245,8 +240,8 @@ describe("Carta pública (PIC)", () => {
     const usesHeight = (octopus.bottom - octopus.top) / (label.top - frame.bottom) > 0.75;
     const usesWidth = layout.vw - letters.right < 30;
     expect(usesHeight || usesWidth).toBe(true);
-    expect(layout.arrow).toBeLessThanOrEqual(layout.vh); // arrow visible on the first screen
-    expect(layout.menu).toBeGreaterThanOrEqual(layout.vh); // menu below the fold
+    expect(layout.arrow).toBeLessThanOrEqual(layout.vh);
+    expect(layout.menu).toBeGreaterThanOrEqual(layout.vh);
     const animation = await driver.executeScript<string>(
       "return getComputedStyle(document.querySelector('.hero-scroll-arrow')).animationName",
     );
@@ -264,7 +259,6 @@ describe("Carta pública (PIC)", () => {
     await openMenu(driver);
     const robots = await driver.executeScript<string>("return document.querySelector('meta[name=robots]')?.content ?? ''");
     expect(robots).toContain("noimageindex");
-    // Both parts of the drawing (octopus and lettering) are WebP files carrying the copyright notice in XMP.
     for (const selector of [".hero-image img", "[data-testid=hero-letters]"]) {
       const src = await (await waitFor(driver, selector)).getAttribute("src");
       expect(src).toMatch(/\.webp$/);
@@ -275,7 +269,7 @@ describe("Carta pública (PIC)", () => {
   });
 
   it("CL1.8: al compartir el enlace, la previsualización muestra el logo del restaurante", async () => {
-    const html = await (await fetch(`${baseUrl}/`)).text(); // as crawlers see it, without running the app
+    const html = await (await fetch(`${baseUrl}/`)).text(); // raw HTML, as read by crawlers
     const tag = (property: string) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
     expect(tag("og:title")).toBe("Donburi Ramen Bar · Carta");
     expect(tag("og:description")).toBeTruthy();

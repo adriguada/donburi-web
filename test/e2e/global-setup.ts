@@ -30,8 +30,8 @@ async function waitForServer(url: string, server: ChildProcess, timeoutMs = 90_0
 
 /**
  * Starts the app (Vite + Worker in workerd) against a fresh local D1 database
- * with the migrations applied. Auth is bypassed: Cloudflare Access only exists
- * in front of the deployed Worker.
+ * with the migrations applied and authentication bypassed. Returns the teardown
+ * function.
  */
 export default async function setup(project: TestProject) {
   rmSync(path.join(root, PERSIST_DIR), { recursive: true, force: true });

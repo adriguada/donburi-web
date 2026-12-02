@@ -5,16 +5,11 @@ import { AllergenList } from "../AllergenList";
 import { AllergenOptions } from "../AllergenOptions";
 
 interface Props {
-  /** None while adding a new dish. */
   dishName?: string;
   allergens: Allergen[];
   onChange: (allergens: Allergen[]) => void;
 }
 
-/**
- * The chosen allergens and the "Añadir alérgenos" button with its drop-down
- * list: pressing an allergen adds it, and pressing it again removes it (AD1.1.2.2.7).
- */
 export function AllergenPicker({ dishName, allergens, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const listId = useId();

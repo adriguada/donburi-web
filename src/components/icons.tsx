@@ -1,4 +1,3 @@
-// Inline stroke icons; they inherit the text color (currentColor).
 import type { ReactNode } from "react";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -70,7 +69,6 @@ export function GripIcon() {
   );
 }
 
-/** Instagram app glyph. */
 export function InstagramIcon() {
   return (
     <svg className="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
@@ -81,7 +79,6 @@ export function InstagramIcon() {
   );
 }
 
-/** WhatsApp app glyph: speech bubble with a phone handset. */
 export function WhatsAppIcon() {
   return (
     <svg className="icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
@@ -100,7 +97,6 @@ export function WhatsAppIcon() {
   );
 }
 
-/** Downward chevron ("›" turned to point down). */
 export function ChevronDownIcon() {
   return (
     <Icon>

@@ -95,7 +95,6 @@ describe("AdminPage", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
 
     expect(await screen.findByRole("heading", { name: "Ramens" })).toBeInTheDocument();
-    // The Japanese title is pre-filled and kept.
     expect(callsTo(fetchMock, "PUT", "/api/section/1")).toEqual([{ title: "Ramens", titleJa: "ラーメン" }]);
   });
 
@@ -182,7 +181,7 @@ describe("AdminPage", () => {
     await user.click(within(form).getByRole("button", { name: "Soja" }));
     await user.click(within(form).getByRole("button", { name: "Gluten" }));
     expect(picked()).toEqual(["NUEVO", "Gluten", "Soja"]);
-    expect(callsTo(fetchMock, "POST", "/api/dish")).toEqual([]); // nothing is saved yet
+    expect(callsTo(fetchMock, "POST", "/api/dish")).toEqual([]);
     await user.click(within(form).getByRole("button", { name: "Añadir plato" }));
 
     await waitFor(() => expect(within(form).getByLabelText("Nombre")).toHaveValue(""));
@@ -286,7 +285,7 @@ describe("AdminPage", () => {
     const edit = async () =>
       user.click(within((await screen.findAllByTestId("admin-dish"))[1]).getByRole("button", { name: "Editar plato" }));
     const row = (await screen.findAllByTestId("admin-dish"))[1];
-    expect(within(row).queryByTestId("toggle-new")).not.toBeInTheDocument(); // only in the forms
+    expect(within(row).queryByTestId("toggle-new")).not.toBeInTheDocument();
 
     await edit();
     const button = () => screen.getByRole("button", { name: "Marcar el plato Miso como nuevo" });
@@ -294,9 +293,9 @@ describe("AdminPage", () => {
     expect(button()).toHaveAttribute("aria-pressed", "false");
     await user.click(button());
     expect(button()).toHaveAttribute("aria-pressed", "true");
-    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]); // nothing is saved yet
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Guardar" }));
-    await screen.findByText(/13,00/); // reloaded
+    await screen.findByText(/13,00/);
 
     await edit();
     expect(button()).toHaveAttribute("aria-pressed", "true");
@@ -323,7 +322,7 @@ describe("AdminPage", () => {
     });
     render(<AdminPage />);
     const row = (await screen.findAllByTestId("admin-dish"))[1];
-    expect(within(row).queryByTestId("add-allergens")).not.toBeInTheDocument(); // only in the forms
+    expect(within(row).queryByTestId("add-allergens")).not.toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Editar plato" }));
 
     const form = screen.getByTestId("edit-dish-form");
@@ -345,7 +344,7 @@ describe("AdminPage", () => {
     expect(shown(form)).toEqual(["Gluten", "Soja"]);
     await user.click(option("Soja"));
     expect(shown(form)).toEqual(["Gluten"]);
-    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]); // nothing is saved yet
+    expect(callsTo(fetchMock, "PUT", "/api/dish/11")).toEqual([]);
 
     await user.click(within(form).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(shown(screen.getAllByTestId("admin-dish")[1])).toEqual(["Gluten"]));

@@ -4,9 +4,8 @@ import lightLogoUrl from "../assets/donburi-logo-light.svg";
 import { restaurant } from "../config";
 
 interface Props {
-  /** "light": kanji in the app's light colour, for the terracotta menu header. */
   variant?: "default" | "light";
-  /** Only the bowl, without the "DONBURI RAMEN" lettering underneath (light variant only). */
+  /** Omits the lettering. Only applies to the light variant. */
   compact?: boolean;
 }
 

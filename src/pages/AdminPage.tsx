@@ -43,7 +43,7 @@ export function AdminPage() {
     };
   }, []);
 
-  /** AD1.1.4: reorders sections optimistically, then saves; reverts on failure. */
+  /** Reorders the sections optimistically and reverts if saving fails (AD1.1.4). */
   async function handleDragEnd({ active, over }: DragEndEvent) {
     if (!menu || !over || active.id === over.id) return;
     const from = menu.sections.findIndex((section) => section.id === active.id);
@@ -60,7 +60,7 @@ export function AdminPage() {
     }
   }
 
-  /** AD1.1.2.2.4: reorders the dishes of one section optimistically, then saves; reverts on failure. */
+  /** Reorders the dishes of a section optimistically and reverts if saving fails (AD1.1.2.2.4). */
   async function reorderDishes(sectionId: number, from: number, to: number) {
     if (!menu || from === to) return;
     const previous = menu;

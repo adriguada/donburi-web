@@ -3,7 +3,6 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 export interface AccessConfig {
   /** Team domain, with or without scheme, e.g. "myteam.cloudflareaccess.com". */
   teamDomain: string;
-  /** Application Audience (AUD) tag. */
   aud: string;
 }
 
@@ -11,6 +10,7 @@ export type AuthResult =
   | { ok: true; email?: string }
   | { ok: false; reason: "missing_token" | "invalid_token" | "not_configured" | "forbidden_email" };
 
+/** Remote key sets by issuer, reused across requests so the keys stay cached. */
 const remoteKeySets = new Map<string, JWTVerifyGetKey>();
 
 function issuerFor(teamDomain: string): string {
@@ -69,15 +69,19 @@ export interface AuthEnv {
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   /**
-   * Comma-separated emails allowed to administer the menu (a Cloudflare secret,
-   * not in wrangler.jsonc). Second barrier on top of the Access policy: even if
-   * the policy is loosened by mistake, other accounts are rejected here.
+   * Comma-separated emails allowed to administer the menu (Cloudflare secret).
+   * Checked in addition to the Access policy.
    */
   ADMIN_EMAILS?: string;
   /** Local development only (set in .dev.vars). Never set in production. */
   DEV_AUTH_BYPASS?: string;
 }
 
+/**
+ * Authenticates an admin request: the Access token must be valid and its email
+ * must be listed in ADMIN_EMAILS. Fails closed when the configuration is
+ * incomplete. `getKey` overrides the key lookup in tests.
+ */
 export async function authenticate(
   request: Request,
   env: AuthEnv,
@@ -97,7 +101,6 @@ export async function authenticate(
   return result;
 }
 
-/** "a@x.com, B@y.com" → {"a@x.com", "b@y.com"} (trimmed, lower-cased, blanks dropped). */
 export function parseEmailList(value: string | undefined): Set<string> {
   return new Set(
     (value ?? "")

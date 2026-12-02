@@ -58,7 +58,6 @@ describe("Panel de administración (PIA)", () => {
     return section.findElement(By.css("[data-testid=edit-dish-form]"));
   }
 
-  /** Submits the edit form and waits until it has been saved and closed. */
   async function save(form: WebElement) {
     await form.findElement(By.css("button[type=submit]")).click();
     await driver.wait(until.stalenessOf(form), 10_000, "the edit form did not close");
@@ -169,12 +168,10 @@ describe("Panel de administración (PIA)", () => {
     await seedSection("Ramen", RAMEN);
     await openAdmin(driver);
 
-    // Eliminar "Miso"
     const section = await adminSection(driver, "Ramen");
     await (await adminDish(section, "Miso")).findElement(By.css("[data-testid=delete-dish]")).click();
     await waitUntil(driver, async () => !(await adminDishNames("Ramen")).includes("Miso"), "Miso was not deleted");
 
-    // Añadir "Tantanmen"
     const addForm = await openAddDishForm("Ramen");
     await fill(addForm, "input[name=name]", "Tantanmen");
     await fill(addForm, "textarea[name=description]", "Con sésamo y guindilla");
@@ -182,7 +179,6 @@ describe("Panel de administración (PIA)", () => {
     await addForm.findElement(By.css("button[type=submit]")).click();
     await waitUntil(driver, async () => (await adminDishNames("Ramen")).includes("Tantanmen"), "Tantanmen was not added");
 
-    // Renombrar "Tonkotsu"
     const editForm = await openEditDishForm("Ramen", "Tonkotsu");
     await fill(editForm, "input[name=name]", "Tonkotsu especial");
     await editForm.findElement(By.css("button[type=submit]")).click();
@@ -312,15 +308,13 @@ describe("Panel de administración (PIA)", () => {
   }
 
   it("PIA9: el administrador arrastra un plato para cambiar su orden y la carta lo refleja", async () => {
-    await seedSection("Ramen", RAMEN); // Shoyu, Miso, Tonkotsu
+    await seedSection("Ramen", RAMEN);
     await seedSection("Bebidas", [{ name: "Agua", price: 2 }, { name: "Té verde", price: 2.5 }]);
     await openAdmin(driver);
 
-    // Drag "Tonkotsu" (last) above "Shoyu" (first).
     await dragHandle(await dishHandle("Ramen", "Tonkotsu"), await dishHandle("Ramen", "Shoyu"), "above");
     await expectDishOrder("Ramen", ["Tonkotsu", "Shoyu", "Miso"]);
 
-    // The public menu shows the new order; the other section is untouched.
     await openMenu(driver);
     const menu = await readMenu(driver);
     expect(menu.map((section) => [section.title, section.dishes.map((dish) => dish.name)])).toEqual([
@@ -328,7 +322,6 @@ describe("Panel de administración (PIA)", () => {
       ["Bebidas", ["Agua", "Té verde"]],
     ]);
 
-    // The order is kept after reloading the admin panel.
     await openAdmin(driver);
     expect(await adminDishNames("Ramen")).toEqual(["Tonkotsu", "Shoyu", "Miso"]);
   });
@@ -411,12 +404,11 @@ describe("Panel de administración (PIA)", () => {
     const press = async (isNew: boolean) => {
       await openAdmin(driver);
       const dishRow = await adminDish(await adminSection(driver, "Ramen"), "Miso");
-      expect(await dishRow.findElements(By.css("[data-testid=toggle-new]"))).toHaveLength(0); // only in the forms
+      expect(await dishRow.findElements(By.css("[data-testid=toggle-new]"))).toHaveLength(0);
       const form = await openEditDishForm("Ramen", "Miso");
       const button = await form.findElement(By.css("[data-testid=toggle-new]"));
       await button.click();
       expect(await button.getAttribute("aria-pressed")).toBe(String(isNew));
-      // Outline and text share the colour: blue when marked, greyish when not.
       const color = await button.getCssValue("color");
       expect(color).toMatch(isNew ? /31, 95, 191/ : /138, 123, 110/);
       expect(await button.getCssValue("border-top-color")).toBe(color);
@@ -430,7 +422,7 @@ describe("Panel de administración (PIA)", () => {
         if (badges.length === 0) continue;
         const name = await dish.findElement(By.css("[data-testid=dish-name]"));
         const [n, b] = [await name.getRect(), await badges[0].getRect()];
-        expect(b.x).toBeGreaterThanOrEqual(n.x + n.width); // to the right of the name
+        expect(b.x).toBeGreaterThanOrEqual(n.x + n.width);
         expect(await badges[0].getText()).toBe("¡NUEVO!");
         expect(await badges[0].getCssValue("background-color")).toMatch(/31, 95, 191/);
         expect(await badges[0].getCssValue("color")).toMatch(/255, 255, 255/);
@@ -443,8 +435,8 @@ describe("Panel de administración (PIA)", () => {
     const row = await adminDish(await adminSection(driver, "Ramen"), "Miso");
     const toggle = await (await row.findElement(By.css("[data-testid=toggle-dish]"))).getRect();
     const edit = await (await row.findElement(By.css("[data-testid=edit-dish]"))).getRect();
-    expect(toggle.x + toggle.width).toBeLessThanOrEqual(edit.x); // the switch is to the left of edit
-    expect(Math.abs(toggle.y + toggle.height / 2 - (edit.y + edit.height / 2))).toBeLessThanOrEqual(2); // same line
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(edit.x);
+    expect(Math.abs(toggle.y + toggle.height / 2 - (edit.y + edit.height / 2))).toBeLessThanOrEqual(2);
 
     expect(await badged()).toEqual([]);
     await press(true);
@@ -463,7 +455,6 @@ describe("Panel de administración (PIA)", () => {
       }
       return keys;
     };
-    /** Symbols on the menu once the customer picks gluten and soy in the filter. */
     const onMenu = async () => {
       await openMenu(driver);
       await driver.executeScript("document.getElementById('carta').scrollIntoView()");
@@ -478,7 +469,7 @@ describe("Panel de administración (PIA)", () => {
         result[await name.getText()] = (await symbols(dish)) as string[];
         for (const list of await dish.findElements(By.css("[data-testid=dish-allergens]"))) {
           const [n, l] = [await name.getRect(), await list.getRect()];
-          expect(l.y).toBeGreaterThanOrEqual(n.y + n.height); // below the dish
+          expect(l.y).toBeGreaterThanOrEqual(n.y + n.height);
         }
       }
       return result;
@@ -488,7 +479,7 @@ describe("Panel de administración (PIA)", () => {
       form.findElement(By.css(`[data-testid=allergen-${allergen}]`)).click();
 
     await openAdmin(driver);
-    expect(await (await row()).findElements(By.css("[data-testid=add-allergens]"))).toHaveLength(0); // only in the forms
+    expect(await (await row()).findElements(By.css("[data-testid=add-allergens]"))).toHaveLength(0);
     let form = await openEditDishForm("Ramen", "Miso");
     const options = await form.findElement(By.css("[data-testid=allergen-options]"));
     expect(await options.isDisplayed()).toBe(false);

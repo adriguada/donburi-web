@@ -17,9 +17,7 @@ import { SectionForm } from "./SectionForm";
 
 interface Props {
   section: Section;
-  /** Reloads the menu after a successful change. */
   onChanged: () => Promise<void>;
-  /** Moves the dish at index `from` to index `to` within this section (AD1.1.2.2.4). */
   onReorderDishes: (from: number, to: number) => void;
 }
 
@@ -30,7 +28,6 @@ const dishAnnouncements = {
   onDragCancel: () => "Movimiento cancelado.",
 };
 
-/** One dish row, draggable by its handle within the section's list. */
 function SortableDish({ dish, editing, children }: { dish: Dish; editing: boolean; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: dish.id,
@@ -82,7 +79,7 @@ export function AdminSection({ section, onChanged, onReorderDishes }: Props) {
     }
   }
 
-  /** Changes only the state; the "new" mark and the allergens are left as stored. */
+  /** Updates the active state of a dish. Omitted fields keep their stored value. */
   const setActive = (dish: Dish, active: boolean) =>
     run(() =>
       api.updateDish(dish.id, {

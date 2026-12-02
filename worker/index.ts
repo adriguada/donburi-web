@@ -62,7 +62,6 @@ async function requireAdmin(request: Request, env: AppEnv): Promise<Response | n
 
 async function handleSections(request: Request, env: AppEnv, rawId: string | undefined): Promise<Response> {
   if (rawId === undefined) {
-    // Whole menu for the admin panel, inactive dishes included.
     if (request.method === "GET") return json(await db.getMenu(env.DB));
     if (request.method !== "POST") return methodNotAllowed(["GET", "POST"]);
     const input = await readBody(request, parseSectionInput);
@@ -148,6 +147,7 @@ async function handleDishes(request: Request, env: AppEnv, rawId: string | undef
   }
 }
 
+/** Routes API requests. Every route except the public menu requires admin authentication. */
 async function handleApi(request: Request, env: AppEnv, path: string): Promise<Response> {
   if (path === "/api/menu") {
     if (request.method !== "GET") return methodNotAllowed(["GET"]);
