@@ -126,7 +126,7 @@ describe("MenuPage", () => {
   });
 
   it("builds the tel: link from the phone and the wa.me link from the WhatsApp number (CL1.3.3, CL1.3.4)", () => {
-    expect(links.phone).toBe(`tel:+${restaurant.phone.replace(/\D/g, "")}`);
+    expect(links.phone).toBe("tel:+34984049350");
     expect(links.whatsapp).toBe("https://wa.me/34605550655");
   });
 

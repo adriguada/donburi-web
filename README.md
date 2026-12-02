@@ -4,7 +4,7 @@ A mobile-first digital menu for **Donburi Ramen Bar**, a ramen restaurant in Gij
 
 The whole app — website, API and database — runs serverless on the **Cloudflare Developer Platform**.
 
-- **Live menu:** https://donburi-web.donburi-ramen.workers.dev
+- **Live menu:** https://donburi-ramen-bar.com
 - **Specification:** [`requirements.md`](requirements.md) (in Spanish) is the source of truth for features and the test plan. Requirement IDs such as `CL1.2.4` or `PIA5` used below and in test names refer to it.
 - **Language:** the user interface and API messages are in Spanish; code and this README are in English.
 
@@ -329,7 +329,7 @@ npm run cf-typegen   # regenerate worker-configuration.d.ts after editing wrangl
 ```
 
 ### Restaurant details and artwork
-- Address, phone (also used for the WhatsApp link) and Instagram handle: [`src/config.ts`](src/config.ts).
+- Address, phone, WhatsApp number (both with country code) and Instagram handle: [`src/config.ts`](src/config.ts).
 - Logo, frame, footer band, background pattern and opening illustration: [`src/assets/`](src/assets). The illustration is split in two WebPs rendered from the vector original (not in the repo), recoloured to the ink brown, with an XMP copyright profile: `pulpo-y-cuenco.webp` (932×1500) and `letras-japonesas.webp` (242×1773, sized to fill the screen height on high-density phones). If the artwork changes, render the vector at high resolution with ImageMagick and add the profile with `-profile rights.xmp`. Copyright holder and year: `copyright` in `src/config.ts`. The seigaiha pattern colours are hard-coded in `seigaiha.svg`; keep them in sync with `--paper` in `src/index.css`.
 
 ---
@@ -357,12 +357,12 @@ Run the same `migrations apply … --remote` command whenever a new file is adde
 ```bash
 npm run deploy
 ```
-This builds the app and publishes the Worker at `https://donburi-web.<your-subdomain>.workers.dev`. The public menu works straight away; the admin routes return an error until authentication is set up — they fail closed.
+This builds the app and publishes the Worker at the custom domain in `routes` (`wrangler.jsonc`; the domain must be in the same Cloudflare account) and at `https://donburi-web.<your-subdomain>.workers.dev` (`workers_dev: true`). The public menu works straight away; the admin routes return an error until authentication is set up — they fail closed.
 
 ### 4. Set up Cloudflare Access
 In the Cloudflare dashboard:
 1. Open **Zero Trust**, choose a team name and the **Free** plan.
-2. Go to **Access → Applications → Add an application → Self-hosted** and add, **in the same application**, three destinations on the Worker's hostname with these paths: `admin`, `api/section`, `api/dish`.
+2. Go to **Access → Applications → Add an application → Self-hosted** and add, **in the same application**, three destinations **for each hostname** (the custom domain and the `workers.dev` address) with these paths: `admin`, `api/section`, `api/dish`. Keeping them in one application matters: the Worker accepts a single AUD.
 3. Add a policy: **Allow** → Include → **Emails** → the administrator's email.
 4. Copy the team domain (`<team>.cloudflareaccess.com`) and the application's **AUD tag** into `wrangler.jsonc`:
    ```jsonc

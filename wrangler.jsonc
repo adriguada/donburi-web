@@ -7,6 +7,12 @@
 	"name": "donburi-web",
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-11-17",
+	// Cloudflare creates the DNS record and certificate for the custom domain.
+	"routes": [
+		{ "pattern": "donburi-ramen-bar.com", "custom_domain": true }
+	],
+	// Keep the old workers.dev address too (it would be switched off by default once "routes" is set).
+	"workers_dev": true,
 	"assets": {
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",

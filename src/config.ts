@@ -3,7 +3,7 @@ export const restaurant = {
   name: "Donburi Ramen Bar",
   address: "Calle Príncipe, 1, Gijón",
   /** Phone number as dialed, including country code. */
-  phone: "984 04 93 50",
+  phone: "+34 984 04 93 50",
   /** WhatsApp number (a mobile, different from the phone), including country code. */
   whatsapp: "+34 605 55 06 55",
   instagramHandle: "donburi_ramen_bar",
