@@ -36,7 +36,7 @@ The whole app — website, API and database — runs serverless on the **Cloudfl
 - A small **"Alérgenos"** button appears at the top right on reaching the menu: customers pick their allergies and only the dishes without them are shown (the button shows how many are selected).
 - Empty sections — and an empty menu — show *"Work In Progress..."*.
 - The logo hides while scrolling down and comes back, smaller and without its lettering, when scrolling up.
-- Sharing the link (e.g. on WhatsApp) shows a preview with the octopus illustration.
+- Sharing the link (e.g. on WhatsApp) shows a preview with the restaurant logo.
 - Footer with address, a tap-to-call phone number, WhatsApp (its own number) and Instagram icons, and a copyright notice.
 - Warm, light design: the menu is read on a parchment panel with rounded top corners, decorated with sparse fine-line cherry blossoms in pastel red, with a large, soft *seigaiha* (wave) pattern on the opening screen and around the panel on wide screens; bold dish names and prices, dark heavier descriptions and generous spacing between sections for readability; espresso-coloured text, **Shippori Mincho** typeface, terracotta frame and footer.
 

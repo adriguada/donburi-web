@@ -234,11 +234,12 @@ describe("Carta pública (PIC)", () => {
     expect(await (await waitFor(driver, "[data-testid=copyright]")).getText()).toContain("Donburi Ramen Bar");
   });
 
-  it("CL1.8: al compartir el enlace, la previsualización muestra el pulpo de la portada", async () => {
+  it("CL1.8: al compartir el enlace, la previsualización muestra el logo del restaurante", async () => {
     const html = await (await fetch(`${baseUrl}/`)).text(); // as crawlers see it, without running the app
     const tag = (property: string) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
     expect(tag("og:title")).toBe("Donburi Ramen Bar · Carta");
     expect(tag("og:description")).toBeTruthy();
+    expect(tag("og:image:alt")).toBe("Logo de Donburi Ramen Bar");
     expect(tag("og:url")).toBe("https://donburi-ramen-bar.com/");
     const image = new URL(tag("og:image")!);
     expect(image.origin).toBe("https://donburi-ramen-bar.com");
