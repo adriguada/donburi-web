@@ -332,8 +332,8 @@ describe("AdminPage", () => {
     expect(open).toHaveTextContent(/^\+ Añadir alérgenos$/);
     await user.click(open);
     expect(open).toHaveAttribute("aria-expanded", "true");
-    expect(within(options).getAllByRole("button")).toHaveLength(14);
-    expect(options.querySelectorAll("svg")).toHaveLength(14);
+    expect(within(options).getAllByRole("button")).toHaveLength(15);
+    expect(options.querySelectorAll("svg")).toHaveLength(15);
 
     const option = (name: string) => within(options).getByRole("button", { name });
     const shown = (element: Element) =>

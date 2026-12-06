@@ -485,7 +485,7 @@ describe("Panel de administración (PIA)", () => {
     expect(await options.isDisplayed()).toBe(false);
     await form.findElement(By.css("[data-testid=add-allergens]")).click();
     expect(await options.isDisplayed()).toBe(true);
-    expect(await options.findElements(By.css("button svg"))).toHaveLength(14);
+    expect(await options.findElements(By.css("button svg"))).toHaveLength(15);
     await press(form, "soy");
     await press(form, "gluten");
     expect(await symbols(form)).toEqual(["gluten", "soy"]);

@@ -64,10 +64,16 @@ CL1. El sistema mostrará la carta/menú del restaurante
     CL1.5. El sistema mostrará una carta vacía con el mensaje en el centro de la pantalla "Work In Progress..."
     CL1.7. El sistema permitirá al cliente indicar sus alergias para ver qué platos las contienen
         CL1.7.1. Al bajar hacia la carta, aparecerá arriba a la derecha un pequeño botón "Alérgenos" (no se mostrará si la carta está vacía)
-        CL1.7.2. Al pulsar el botón se abrirá un menú desplegable con el texto "Indique los alérgenos que desea visualizar" y los 14 alérgenos con sus símbolos y nombres: gluten, crustáceos, huevos, pescado, cacahuetes, soja, lácteos, frutos de cáscara, apio, mostaza, sésamo, sulfitos, moluscos y altramuces
+        CL1.7.2. Al pulsar el botón se abrirá un menú desplegable con el texto "Indique los alérgenos que desea visualizar" y los 15 alérgenos con sus símbolos y nombres: gluten, crustáceos, huevos, pescado, cacahuetes, soja, lácteos, frutos de cáscara, apio, mostaza, sésamo, sulfitos, moluscos, altramuces y setas
         CL1.7.3. El cliente podrá seleccionar varias alergias, y la carta mostrará sus símbolos en los platos que las contengan. Si no hay ninguna seleccionada, no se mostrará ningún símbolo en los platos. El filtro no ocultará ningún plato
         CL1.7.4. El botón mostrará entre paréntesis el número de alergias seleccionadas (p. ej. "Alérgenos (2)"), o ninguno si no hay
     CL1.8. Al compartir el enlace de la web (p. ej. por WhatsApp), la previsualización mostrará el nombre del restaurante y su logo (el del panel de administración)
+    CL1.9. La carta podrá aparecer en los resultados de los buscadores (p. ej. Google)
+        CL1.9.1. La web tendrá un fichero robots.txt que permita rastrear la carta (incluidos los datos que carga, /api/menu), excluya el panel de administración e indique la dirección del sitemap
+        CL1.9.2. La web tendrá un sitemap (sitemap.xml) con la dirección de la carta
+        CL1.9.3. La página indicará como dirección canónica https://donburi-ramen-bar.com/, para que la dirección de workers.dev no se indexe como una copia
+        CL1.9.4. El título y la descripción de la página indicarán el nombre del restaurante, que es un ramen bar japonés y que está en Gijón
+        CL1.9.5. La página incluirá datos estructurados de restaurante (schema.org Restaurant) con el nombre, la dirección, el teléfono, el tipo de cocina, la carta y el Instagram, legibles sin ejecutar la aplicación
 AD1. El sistema permitirá al administrador modificar la web de la carta
     AD1.1. El sistema permitirá al administrador gestionar las secciones de la carta
         AD1.1.1. El sistema permitirá al administrador añadir una nueva sección
@@ -120,6 +126,7 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIC4 | El cliente visualiza una carta con platos que contienen alérgenos, sin marcar ninguno en el filtro | No se muestra ningún icono de alérgeno en los platos |
 | PIC5 | El cliente baja a la carta, pulsa el botón "Alérgenos" y selecciona varias alergias; después las deselecciona | El botón aparece arriba a la derecha al bajar a la carta. Al principio no se muestra ningún símbolo en los platos. Al seleccionar alergias, sus símbolos aparecen en los platos que las contienen, y todos los platos siguen mostrándose. El botón indica cuántas alergias hay seleccionadas. Al deseleccionarlas, los símbolos desaparecen |
 | PIC6 | El cliente marca el alérgeno Gluten en el filtro | Aparece el icono de Gluten en todos los platos que lo contienen, y solo en ellos. No aparecen otros iconos ni se oculta ningún plato |
+| PIC7 | Un buscador lee la página principal, robots.txt y sitemap.xml sin ejecutar la aplicación | robots.txt permite rastrear la carta y /api/menu, excluye /admin e indica el sitemap; el sitemap contiene la dirección de la carta; la página tiene la dirección canónica, el título y la descripción con el nombre, "ramen" y "Gijón", y los datos estructurados del restaurante coinciden con los datos de contacto de la web |
 | PIA1 | El administrador añade una sección nueva a la carta | La sección se añade correctamente y se visualiza con el mensaje de sección vacía |
 | PIA2 | El administrador intenta añadir una sección con nombre existente | Se muestra un mensaje de error que explica que la sección ya existe |
 | PIA3 | El administrador elimina una sección existente con platos | La sección se borra y todos los platos que contenía también. Ya no se visualizan en la carta ni la sección ni los platos |

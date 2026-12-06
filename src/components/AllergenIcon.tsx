@@ -112,6 +112,15 @@ const DRAWINGS: Record<Allergen, ReactNode> = {
       <path d="M15 17.5a2.5 2.5 0 0 1 2.5-1.5M29 19a2.5 2.5 0 0 1 2.5-1.5M21 30.5a2.5 2.5 0 0 1 2.5-1.5" />
     </>
   ),
+  mushrooms: (
+    <>
+      <path d="M10 25c0-8.5 6.3-14.5 14-14.5S38 16.5 38 25c-4 1.5-24 1.5-28 0z" />
+      <path d="M19.5 26.2c-.3 4-1 7.5-1.5 10.3 4 1.3 8 1.3 12 0-.5-2.8-1.2-6.3-1.5-10.3" />
+      <circle cx="18.5" cy="18.5" r="1.8" />
+      <circle cx="27" cy="15.5" r="1.5" />
+      <circle cx="31.5" cy="21" r="1.3" />
+    </>
+  ),
 };
 
 const COLORS: Record<Allergen, string> = {
@@ -129,6 +138,7 @@ const COLORS: Record<Allergen, string> = {
   sulphites: "#906fc0",
   molluscs: "#d0688c",
   lupins: "#6f7dcc",
+  mushrooms: "#3c9a8c",
 };
 
 /**

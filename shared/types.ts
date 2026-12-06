@@ -1,6 +1,6 @@
 /** API contract shared by the Worker (worker/) and the React client (src/). */
 
-/** Keys of the 14 allergens of mandatory declaration in the EU, in display order. */
+/** Allergen keys in display order: the 14 of mandatory declaration in the EU, plus mushrooms. */
 export const ALLERGENS = [
   "gluten",
   "crustaceans",
@@ -16,6 +16,7 @@ export const ALLERGENS = [
   "sulphites",
   "molluscs",
   "lupins",
+  "mushrooms",
 ] as const;
 
 export type Allergen = (typeof ALLERGENS)[number];

@@ -526,8 +526,8 @@ describe("allergens (CL1.2.10, AD1.1.2.2.7)", () => {
     const miso = await createDish(section.id, "Miso");
     const allergens = async () => (await getMenu()).sections[0].dishes[0].allergens;
     expect(await allergens()).toEqual([]);
-    await call("PUT", `/api/dish/${miso.id}`, { ...dish, allergens: ["sesame", "gluten"] });
-    expect(await allergens()).toEqual(["gluten", "sesame"]);
+    await call("PUT", `/api/dish/${miso.id}`, { ...dish, allergens: ["mushrooms", "sesame", "gluten"] });
+    expect(await allergens()).toEqual(["gluten", "sesame", "mushrooms"]);
     await call("PUT", `/api/dish/${miso.id}`, { ...dish, allergens: [] });
     expect(await allergens()).toEqual([]);
   });

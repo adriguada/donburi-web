@@ -1,7 +1,7 @@
 // Selenium integration tests for the public menu: PIC1–PIC6 in requirements.md.
 import { By, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { restaurant } from "../../src/config";
+import { links, restaurant } from "../../src/config";
 import { baseUrl, createDriver, openMenu, readMenu, resetMenu, seedSection, waitFor, waitUntil } from "./helpers";
 
 describe("Carta pública (PIC)", () => {
@@ -103,7 +103,7 @@ describe("Carta pública (PIC)", () => {
     await button.click();
     const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
     expect(await panel.getText()).toContain("Indique los alérgenos que desea visualizar");
-    expect(await panel.findElements(By.css("li svg"))).toHaveLength(14);
+    expect(await panel.findElements(By.css("li svg"))).toHaveLength(15);
 
     const press = async (allergen: string) =>
       (await panel.findElement(By.css(`[data-testid=allergen-${allergen}]`))).click();
@@ -283,5 +283,38 @@ describe("Carta pública (PIC)", () => {
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect(bytes.length).toBeLessThan(300_000);
     expect(new TextDecoder().decode(bytes)).toContain("Todos los derechos reservados");
+  });
+
+  it("PIC7 / CL1.9: un buscador puede indexar la carta", async () => {
+    const robotsResponse = await fetch(`${baseUrl}/robots.txt`);
+    expect(robotsResponse.headers.get("content-type")).toMatch(/^text\/plain/);
+    const robots = await robotsResponse.text();
+    expect(robots).toMatch(/^User-agent: \*$/m);
+    const disallowed = [...robots.matchAll(/^Disallow:\s*(\S*)/gm)].map((match) => match[1]);
+    expect(disallowed).toEqual(["/admin"]);
+    expect(robots).toMatch(/^Sitemap: https:\/\/donburi-ramen-bar\.com\/sitemap\.xml$/m);
+
+    const sitemapResponse = await fetch(`${baseUrl}/sitemap.xml`);
+    expect(sitemapResponse.headers.get("content-type")).toMatch(/xml/);
+    const locations = [...(await sitemapResponse.text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
+    expect(locations).toEqual(["https://donburi-ramen-bar.com/"]);
+
+    const html = await (await fetch(`${baseUrl}/`)).text();
+    expect(html).toContain('<link rel="canonical" href="https://donburi-ramen-bar.com/" />');
+    const title = html.match(/<title>([^<]*)<\/title>/)![1];
+    const description = html.match(/<meta name="description" content="([^"]*)"/)![1];
+    for (const text of [title, description]) expect(text).toMatch(/Donburi Ramen Bar.*(ramen|Ramen).*Gijón/);
+
+    const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
+    const data = JSON.parse(jsonLd);
+    expect(data).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "Restaurant",
+      name: restaurant.name,
+      url: "https://donburi-ramen-bar.com/",
+      telephone: restaurant.phone,
+      sameAs: [links.instagram],
+    });
+    expect(`${data.address.streetAddress}, ${data.address.addressLocality}`).toBe(restaurant.address);
   });
 });

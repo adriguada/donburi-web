@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin
+
+Sitemap: https://donburi-ramen-bar.com/sitemap.xml

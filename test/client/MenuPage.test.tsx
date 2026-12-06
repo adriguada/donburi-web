@@ -154,7 +154,7 @@ describe("MenuPage", () => {
     };
     const dishes = () => screen.queryAllByTestId("dish-name").map((name) => name.textContent);
 
-    it("opens a panel with the text and the 14 allergens, and closes it with Escape or by pressing outside", async () => {
+    it("opens a panel with the text and the 15 allergens, and closes it with Escape or by pressing outside", async () => {
       const user = userEvent.setup();
       renderWithMenu(filterMenu);
       const button = await screen.findByRole("button", { name: "Alérgenos" });

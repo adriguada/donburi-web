@@ -15,6 +15,7 @@ export const ALLERGEN_NAMES: Record<Allergen, string> = {
   sulphites: "Sulfitos",
   molluscs: "Moluscos",
   lupins: "Altramuces",
+  mushrooms: "Setas",
 };
 
 /** Returns the list with the allergen added, or removed if present. The result is in ALLERGENS order. */
