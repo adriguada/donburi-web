@@ -1,4 +1,6 @@
 // Selenium integration tests for the public menu: PIC1–PIC6 in requirements.md.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { By, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { links, restaurant } from "../../src/config";
@@ -303,18 +305,37 @@ describe("Carta pública (PIC)", () => {
     expect(html).toContain('<link rel="canonical" href="https://donburi-ramen-bar.com/" />');
     const title = html.match(/<title>([^<]*)<\/title>/)![1];
     const description = html.match(/<meta name="description" content="([^"]*)"/)![1];
-    for (const text of [title, description]) expect(text).toMatch(/Donburi Ramen Bar.*(ramen|Ramen).*Gijón/);
+    expect(title).toBe(restaurant.name);
+    expect(description).toMatch(/Donburi Ramen Bar.*ramen.*Gijón/);
 
     const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
-    const data = JSON.parse(jsonLd);
+    const { "@context": context, "@graph": graph } = JSON.parse(jsonLd);
+    expect(context).toBe("https://schema.org");
+    const byType = (type: string) => graph.find((item: { "@type": string }) => item["@type"] === type);
+    expect(byType("WebSite")).toEqual({ "@type": "WebSite", name: restaurant.name, url: "https://donburi-ramen-bar.com/" });
+    const data = byType("Restaurant");
     expect(data).toMatchObject({
-      "@context": "https://schema.org",
-      "@type": "Restaurant",
       name: restaurant.name,
       url: "https://donburi-ramen-bar.com/",
       telephone: restaurant.phone,
       sameAs: [links.instagram],
     });
     expect(`${data.address.streetAddress}, ${data.address.addressLocality}`).toBe(restaurant.address);
+
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
+    const favicon = await fetch(`${baseUrl}/favicon.svg`);
+    expect(favicon.headers.get("content-type")).toMatch(/^image\/svg\+xml/);
+    // The logo drawing with its red kanji on a parchment disc, square and without the lettering.
+    const faviconSvg = await favicon.text();
+    const [, , width, height] = faviconSvg.match(/viewBox="([^"]*)"/)![1].split(" ").map(Number);
+    expect(width).toBe(height);
+    expect(faviconSvg).toContain('fill="#b3261e"');
+    expect(faviconSvg).toMatch(/<circle [^>]*fill="#efe3d3"/);
+    expect(faviconSvg).toContain('clip-path="url(#drawing)"');
+    // The dev server does not apply public/_headers, so the deployed headers are checked in the file.
+    const headers = readFileSync(path.join(import.meta.dirname, "../../public/_headers"), "utf8");
+    const noIndexPaths = [...headers.matchAll(/^(\/\S*)\n\s+X-Robots-Tag: noindex/gm)].map((match) => match[1]);
+    expect(noIndexPaths).toContain("/assets/*");
+    expect(noIndexPaths).not.toContain("/favicon.svg");
   });
 });

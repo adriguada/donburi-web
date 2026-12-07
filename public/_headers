@@ -1,7 +1,6 @@
-# Excludes copyrighted images and built assets from search-engine indexes.
+# Excludes copyrighted images and built assets from search-engine indexes. The favicon is
+# not included: search engines must be able to crawl it to show it in their results.
 /assets/*
-  X-Robots-Tag: noindex, noimageindex
-/favicon.svg
   X-Robots-Tag: noindex, noimageindex
 /compartir.jpg
   X-Robots-Tag: noindex, noimageindex
