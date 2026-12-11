@@ -117,6 +117,7 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
         AD1.1.4. El sistema permitirá al administrador ordenar las secciones en la carta
             AD1.1.4.1. El administrador podrá arrastrar las secciones para ordenarlas
     AD1.2. El sistema requerirá al administrador autenticarse con Cloudflare Access
+        AD1.2.1. El sistema rechazará las peticiones que modifican la carta (crear, editar, borrar y ordenar) si proceden de otra web o si su contenido no se envía como JSON, para que una web externa no pueda modificar la carta aprovechando la sesión iniciada del administrador (CSRF)
 
 ## Plan de pruebas
 ### Pruebas de integración con Selenium
@@ -143,6 +144,7 @@ AD1. El sistema permitirá al administrador modificar la web de la carta
 | PIA13 | El administrador marca un plato como nuevo en su menú de edición y después lo desmarca | Al marcarlo, la etiqueta "¡NUEVO!" aparece en la carta a la derecha del título de ese plato. Al desmarcarlo, desaparece. El botón del panel es azul al marcarlo y marrón grisáceo al desmarcarlo |
 | PIA14 | El administrador añade dos alérgenos a un plato con el botón "Añadir alérgenos" de su menú de edición y después quita uno | Los símbolos aparecen debajo del plato en el panel y, al seleccionar esos alérgenos en el filtro, en la carta. Al quitar uno, deja de mostrarse. El resto de platos no cambia |
 | PIA15 | El administrador crea un plato marcado como nuevo y con dos alérgenos desde el menú de creación | El plato se visualiza en la carta con la etiqueta "¡NUEVO!", y el panel muestra sus alérgenos. Al marcar uno de ellos en el filtro de la carta, aparece su icono en el plato. El resto de platos no cambia |
+| PIA16 | Mientras el administrador tiene la sesión iniciada, una web externa intenta crear una sección y un plato enviando un formulario, y crear, editar y borrar mediante peticiones de JavaScript | Todas las peticiones se rechazan y la carta no cambia |
 
 ## Diseño de interfaz
 Los botones de editar y borrar secciones y platos serán símbolos de lápiz y papelera, respectivamente.

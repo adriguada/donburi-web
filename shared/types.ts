@@ -92,6 +92,8 @@ export type ApiErrorCode =
   | "ORDER_CONFLICT"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "FORBIDDEN_ORIGIN"
+  | "UNSUPPORTED_MEDIA_TYPE"
   | "AUTH_NOT_CONFIGURED";
 
 export interface ApiError {

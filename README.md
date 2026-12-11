@@ -126,9 +126,11 @@ Errors are returned as `{ "error": <code>, "message": <Spanish text> }`, and the
 | 400 | `VALIDATION_ERROR` | Invalid body (missing name, negative price, spiciness outside 0–3…) |
 | 401 | `UNAUTHORIZED` | Missing or invalid Access token |
 | 403 | `FORBIDDEN` | Valid token, but the email is not an administrator |
+| 403 | `FORBIDDEN_ORIGIN` | Write request with an `Origin` other than the site itself (CSRF protection) |
 | 404 | `NOT_FOUND` | Unknown section, dish or route |
 | 409 | `SECTION_EXISTS` / `DISH_EXISTS` | Duplicate section title / dish name in the section |
 | 409 | `ORDER_CONFLICT` | Reorder list doesn't match the current sections or dishes (stale page) |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | `POST`/`PUT` body not sent as `application/json` (CSRF protection) |
 | 500 | `AUTH_NOT_CONFIGURED` | Access settings or `ADMIN_EMAILS` missing (fail closed) |
 
 ---
@@ -273,10 +275,10 @@ Everything runs on Cloudflare's network; there are no servers, containers or VMs
 | Access policy | Allow → Emails | Only the restaurant's account may sign in | Cloudflare Zero Trust dashboard |
 
 **Design choices:**
-- **One Worker, one origin.** The SPA and the API share the same origin, so there is no CORS to configure, and the Access session cookie automatically covers the API calls made by the admin panel.
+- **One Worker, one origin.** The SPA and the API share the same origin, so there is no CORS to configure (the Worker never sends `Access-Control-Allow-*` headers and answers preflights with 405), and the Access session cookie automatically covers the API calls made by the admin panel.
 - **The Worker runs first only where it must.** Static files are served straight from the edge cache; only `/api/*` and `/admin*` execute Worker code.
 - **D1 as the single source of truth**, with no images stored: only text and numbers, as required by the specification.
-- **Defence in depth.** Cloudflare Access is the gatekeeper; the Worker re-verifies the token and the email and fails closed. The local-only `DEV_AUTH_BYPASS` flag lives in `.dev.vars`, which is never deployed or committed.
+- **Defence in depth.** Cloudflare Access is the gatekeeper; the Worker re-verifies the token and the email and fails closed. The local-only `DEV_AUTH_BYPASS` flag lives in `.dev.vars`, which is never deployed or committed. Writes are also protected against CSRF (AD1.2.1) regardless of the Access cookie's `SameSite` setting: before authenticating, the Worker rejects `POST`/`PUT`/`DELETE` requests whose `Origin` is not the site itself (403 `FORBIDDEN_ORIGIN`) and `POST`/`PUT` bodies not sent as `application/json` (415 `UNSUPPORTED_MEDIA_TYPE`), the only content type a cross-site form cannot send without a CORS preflight.
 - **Copyright protection of the artwork.** The opening illustration (octopus and lettering) is published as screen-resolution WebPs with an XMP copyright notice (the vector original is kept out of the site and the repo); the page carries `<meta name="robots" content="noimageindex">`, and [`public/_headers`](public/_headers) adds `X-Robots-Tag: noindex, noimageindex` to every built asset, so the illustration and logos stay out of image search. The link-preview image, [`public/compartir.jpg`](public/compartir.jpg) (1200×630, used by the Open Graph tags in `index.html`), carries the same notice and header. The footer shows a copyright notice (requirement CL1.3.5).
 - **Search engines (CL1.9).** `public/robots.txt` allows everything except `/admin` (never block `/api/menu`: Google needs it to render the menu) and points to `public/sitemap.xml`. `index.html` sets the canonical URL to the custom domain, so the workers.dev copy is not indexed, and carries schema.org JSON-LD: `WebSite` (the site name shown in results) and `Restaurant`, which must be kept in sync with `src/config.ts` (PIC7 checks it). The favicon (the logo drawing without the lettering, on a parchment disc: `donburi-logo.svg` with a square viewBox and a clipPath) is deliberately left out of the `X-Robots-Tag: noindex` rules, or Google would not show it. This works without running the Worker for `/`, so crawling does not use the free-plan request quota. Indexing itself is requested in Google Search Console (URL-prefix property, verified by `public/google70384bd59669a4d1.html`: do not delete it, Google re-checks it periodically); for local searches the Google Business Profile matters most.
 - **Configuration as code.** `wrangler.jsonc` is the source of truth for bindings: every deploy replaces the Worker's bindings with what the file says, so change bindings there rather than in the dashboard.
@@ -289,9 +291,9 @@ All tests run with **Vitest**, split into three projects (see [`vitest.config.ts
 
 | Suite | Count | Runs in | What it covers |
 |---|---|---|---|
-| **worker** — [`test/worker/`](test/worker) | 101 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, allergens, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. |
+| **worker** — [`test/worker/`](test/worker) | 106 | The real Workers runtime (workerd) via `@cloudflare/vitest-plugin`, with a local D1 | Every API endpoint: validation, uniqueness, cascade delete, section and dish reordering, Japanese titles, spiciness, active/inactive and new dishes, allergens, error codes. Authentication: JWT signature/issuer/audience/expiry with locally generated keys, the `ADMIN_EMAILS` second barrier, and fail-closed behaviour. CSRF protection: foreign and `null` origins, non-JSON bodies, no CORS grants. |
 | **client** — [`test/client/`](test/client) | 43 | jsdom with React Testing Library; `fetch` is stubbed | Menu rendering (empty states, peppers, collapse, Japanese titles, footer links, opening screen, logo hide/compact on scroll) and admin flows (create/rename/delete sections with confirmation, add/edit/delete/activate dishes, validation and server errors). |
-| **e2e** — [`test/e2e/`](test/e2e) | 30 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC7** (public menu) and **PIA1–PIA15** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
+| **e2e** — [`test/e2e/`](test/e2e) | 32 | Selenium WebDriver driving headless Chromium against a real dev server | The integration test plan from `requirements.md` — **PIC1–PIC7** (public menu) and **PIA1–PIA16** (admin) — plus Japanese titles (CL1.2.6), drag-and-drop reordering of sections and dishes with a real pointer and the keyboard (AD1.1.4.1, AD1.1.2.2.4.1), the logo scroll behaviour, the opening screen and the image-protection measures. |
 
 The **worker** and **client** suites clean the database or stub the network before each test. The **e2e** suite starts its own dev server on port 5317 with a separate local database (`.wrangler/e2e-state`), applies the migrations, and seeds and resets data through the API, so it never touches your development data.
 

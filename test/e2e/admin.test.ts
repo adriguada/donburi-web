@@ -1,8 +1,9 @@
-// Selenium integration tests for the admin panel: PIA1–PIA15 in requirements.md.
+// Selenium integration tests for the admin panel: PIA1–PIA16 in requirements.md.
 import { Origin, By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   adminDish,
+  baseUrl,
   adminSection,
   createDriver,
   fill,
@@ -540,5 +541,56 @@ describe("Panel de administración (PIA)", () => {
     const panel = await waitFor(driver, "[data-testid=allergen-filter-panel]");
     await (await panel.findElement(By.css("[data-testid=allergen-gluten]"))).click();
     expect((await onMenu()).Tantanmen).toEqual({ isNew: true, allergens: ["gluten"] });
+  });
+
+  describe("PIA16 (AD1.2.1): una web externa no puede modificar la carta con la sesión del administrador", () => {
+    /** Opens a page from another origin (a data: URL, whose origin is opaque) with the given HTML. */
+    const openHostilePage = (html: string) => driver.get(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+
+    /** A form can send a JSON-looking body as text/plain without a CORS preflight. */
+    async function submitForm(path: string, json: Record<string, unknown>) {
+      const body = JSON.stringify({ ...json, x: "" }).slice(0, -2); // ends in ,"x":" so the form's "=" lands inside a string
+      const name = body.replace(/"/g, "&quot;");
+      await openHostilePage(
+        `<form method="post" enctype="text/plain" action="${baseUrl}${path}"><input name="${name}" value='"}'></form>` +
+          "<script>document.forms[0].submit()</script>",
+      );
+      await waitUntil(driver, async () => (await driver.getCurrentUrl()).startsWith(baseUrl), "the form was not submitted");
+    }
+
+    it("rejects a cross-site form that creates a section or a dish", async () => {
+      const sectionId = await seedSection("Ramen", [{ name: "Shoyu", price: 12 }]);
+
+      await submitForm("/api/section", { title: "Intrusa" });
+      await submitForm("/api/dish", { sectionId, name: "Plato falso", price: 0 });
+
+      const menu = await getMenu();
+      expect(menu.sections.map((section) => section.title)).toEqual(["Ramen"]);
+      expect(menu.sections[0].dishes.map((dish) => dish.name)).toEqual(["Shoyu"]);
+    });
+
+    it("cannot send JSON, PUT or DELETE requests from another origin (blocked by the browser's CORS preflight)", async () => {
+      const sectionId = await seedSection("Ramen", [{ name: "Shoyu", price: 12 }]);
+      const dishId = (await getMenu()).sections[0].dishes[0].id;
+      await openHostilePage("<p>hostile</p>");
+
+      const attempt = (method: string, path: string, body?: unknown) =>
+        driver.executeAsyncScript<string>(
+          `const [url, method, body, done] = arguments;
+           fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : {},
+                        body: body ? JSON.stringify(body) : undefined })
+             .then((response) => done("sent " + response.status), (error) => done("blocked " + error.name));`,
+          `${baseUrl}${path}`,
+          method,
+          body ?? null,
+        );
+      expect(await attempt("POST", "/api/section", { title: "Intrusa" })).toBe("blocked TypeError");
+      expect(await attempt("PUT", `/api/section/${sectionId}`, { title: "Cambiada" })).toBe("blocked TypeError");
+      expect(await attempt("DELETE", `/api/dish/${dishId}`)).toBe("blocked TypeError");
+
+      const menu = await getMenu();
+      expect(menu.sections.map((section) => section.title)).toEqual(["Ramen"]);
+      expect(menu.sections[0].dishes).toHaveLength(1);
+    });
   });
 });

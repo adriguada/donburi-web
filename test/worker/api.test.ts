@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { call, createDish, createSection, getAdminMenu, getMenu } from "./helpers";
+import { BASE, call, createDish, createSection, getAdminMenu, getMenu } from "./helpers";
 
 describe("GET /api/menu", () => {
   it("returns an empty menu when there are no sections (CL1.5)", async () => {
@@ -136,7 +136,10 @@ describe("sections", () => {
   });
 
   it("rejects invalid JSON", async () => {
-    const response = await call("POST", "/api/section", undefined, { rawBody: "{not json" });
+    const response = await call("POST", "/api/section", undefined, {
+      rawBody: "{not json",
+      headers: { "Content-Type": "application/json" },
+    });
     expect(response.status).toBe(400);
   });
 
@@ -546,5 +549,75 @@ describe("allergens (CL1.2.10, AD1.1.2.2.7)", () => {
     const section = await createSection("Ramen");
     const response = await call("POST", "/api/dish", { ...dish, sectionId: section.id, allergens });
     expect(response.status).toBe(400);
+  });
+});
+
+describe("CSRF protection of write requests (AD1.2.1)", () => {
+  const titles = async () => (await getAdminMenu()).sections.map((section) => section.title);
+
+  it("rejects a write whose body is not sent as JSON, as a cross-site form would", async () => {
+    for (const contentType of ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"]) {
+      const response = await call("POST", "/api/section", undefined, {
+        rawBody: '{"title":"Intrusa","x":"="}',
+        headers: { "Content-Type": contentType },
+      });
+      expect(response.status).toBe(415);
+      expect(await response.json()).toMatchObject({ error: "UNSUPPORTED_MEDIA_TYPE" });
+    }
+    const missing = await call("POST", "/api/section", undefined, { rawBody: '{"title":"Intrusa"}' });
+    expect(missing.status).toBe(415);
+    expect(await titles()).toEqual([]);
+  });
+
+  it("rejects writes from another origin, including the opaque \"null\" origin", async () => {
+    const section = await createSection("Ramen");
+    const dish = await createDish(section.id, "Miso");
+    for (const origin of ["https://evil.example", "null", "https://donburi.test.evil.example"]) {
+      const headers = { Origin: origin };
+      const requests = [
+        call("POST", "/api/section", { title: "Intrusa" }, { headers }),
+        call("PUT", `/api/section/${section.id}`, { title: "Cambiada" }, { headers }),
+        call("DELETE", `/api/dish/${dish.id}`, undefined, { headers }),
+        call("PUT", "/api/section/order", { sectionIds: [section.id] }, { headers }),
+      ];
+      for (const response of await Promise.all(requests)) {
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ error: "FORBIDDEN_ORIGIN" });
+      }
+    }
+    const menu = await getAdminMenu();
+    expect(menu.sections.map((s) => s.title)).toEqual(["Ramen"]);
+    expect(menu.sections[0].dishes).toHaveLength(1);
+  });
+
+  it("accepts writes from the site itself, and JSON with a charset", async () => {
+    const headers = { Origin: BASE };
+    const created = await call("POST", "/api/section", undefined, {
+      rawBody: JSON.stringify({ title: "Ramen" }),
+      headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: number };
+    expect((await call("PUT", `/api/section/${id}`, { title: "Ramen y más" }, { headers })).status).toBe(200);
+    expect((await call("DELETE", `/api/section/${id}`, undefined, { headers })).status).toBe(204);
+  });
+
+  it("checks the request before authenticating it, without changing the public menu", async () => {
+    const response = await call("POST", "/api/section", { title: "Intrusa" }, {
+      headers: { Origin: "https://evil.example" },
+      envOverrides: { DEV_AUTH_BYPASS: undefined, ACCESS_TEAM_DOMAIN: "x.cloudflareaccess.com", ACCESS_AUD: "aud", ADMIN_EMAILS: "a@b.c" },
+    });
+    expect(response.status).toBe(403);
+    const menu = await call("GET", "/api/menu", undefined, { headers: { Origin: "https://evil.example" } });
+    expect(menu.status).toBe(200);
+    expect(menu.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  it("never grants a CORS preflight", async () => {
+    const response = await call("OPTIONS", "/api/menu", undefined, {
+      headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "POST" },
+    });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 });

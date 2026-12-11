@@ -23,6 +23,8 @@ const MESSAGES = {
   unauthorized: "Acceso no autorizado.",
   authNotConfigured: "La autenticación de Cloudflare Access no está configurada.",
   forbidden: "Tu cuenta no tiene permiso para administrar la carta.",
+  forbiddenOrigin: "Petición rechazada: no procede de la web de la carta.",
+  unsupportedMediaType: "El cuerpo de la petición debe enviarse como JSON (Content-Type: application/json).",
   notFound: "Recurso no encontrado.",
 };
 
@@ -46,6 +48,23 @@ async function readBody<T>(request: Request, parse: (body: unknown) => Parsed<T>
     return { ok: false, message: MESSAGES.invalidJson };
   }
   return parse(body);
+}
+
+/**
+ * CSRF protection for write requests, which a browser may send from another site with the admin's
+ * session cookie. Those requests carry a foreign `Origin` (or "null"), and only a CORS preflight,
+ * which this API never grants, lets them use a JSON content type.
+ */
+function rejectCrossSiteWrite(request: Request): Response | null {
+  if (request.method === "GET" || request.method === "HEAD") return null;
+  const origin = request.headers.get("Origin");
+  if (origin !== null && origin !== new URL(request.url).origin) {
+    return error("FORBIDDEN_ORIGIN", MESSAGES.forbiddenOrigin, 403);
+  }
+  if (request.method === "DELETE") return null;
+  const mediaType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (mediaType !== "application/json") return error("UNSUPPORTED_MEDIA_TYPE", MESSAGES.unsupportedMediaType, 415);
+  return null;
 }
 
 /** Returns an error response if the request is not authenticated, or null if it may proceed. */
@@ -157,7 +176,7 @@ async function handleApi(request: Request, env: AppEnv, path: string): Promise<R
   const match = /^\/api\/(section|dish)(?:\/([^/]+))?\/?$/.exec(path);
   if (!match) return error("NOT_FOUND", MESSAGES.notFound, 404);
 
-  const denied = await requireAdmin(request, env);
+  const denied = rejectCrossSiteWrite(request) ?? (await requireAdmin(request, env));
   if (denied) return denied;
 
   const [, resource, rawId] = match;
